@@ -89,9 +89,25 @@ def load_csv(
     for enc in encodings_to_try:
         try:
             logger.info(f"Attempting to read CSV '{path.name}' with encoding '{enc}'...")
-            # If delimiter not specified, let python engine auto-detect separator if possible
             if delimiter is None:
-                df = pd.read_csv(path, encoding=enc, sep=None, engine="python", **kwargs)
+                # Deterministic header-first delimiter detection (safe for ';' CSVs with ',' decimals)
+                first_line = ""
+                with open(path, "r", encoding=enc) as fh:
+                    for line in fh:
+                        if line.strip():
+                            first_line = line.strip()
+                            break
+                n_semi = first_line.count(";")
+                n_comma = first_line.count(",")
+                n_tab = first_line.count("\t")
+                if n_semi > n_comma and n_semi >= 1:
+                    df = pd.read_csv(path, encoding=enc, sep=";", **kwargs)
+                elif n_tab > max(n_comma, n_semi) and n_tab >= 1:
+                    df = pd.read_csv(path, encoding=enc, sep="\t", **kwargs)
+                elif n_comma >= 1:
+                    df = pd.read_csv(path, encoding=enc, sep=",", **kwargs)
+                else:
+                    df = pd.read_csv(path, encoding=enc, sep=None, engine="python", **kwargs)
             else:
                 df = pd.read_csv(path, encoding=enc, delimiter=delimiter, **kwargs)
             logger.info(f"Successfully loaded CSV '{path.name}' ({len(df)} rows, {len(df.columns)} cols).")

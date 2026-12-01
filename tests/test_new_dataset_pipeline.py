@@ -99,6 +99,25 @@ def test_01_normal_csv_and_semicolon_excel_id_csv():
     assert df_s is not None and df_s.shape == (12, 10)
     assert list(df_s.columns) == list(df_src.columns)
 
+    # 2b. Semicolon CSV combined with Indonesian comma decimals (0,850 / 0,444)
+    csv_semi_comma = (
+        "Traffic_Volume;Capacity;Degree_of_Saturation;Cycle_Time;Effective_Green_Time;Red_Time;Green_Ratio;Approach_Lanes\n"
+        "850,0;1000,0;0,850;90,0;40,0;45,0;0,444;2\n"
+        "920,0;1100,0;0,836;90,0;42,0;42,0;0,467;2\n"
+        "650,0;1000,0;0,650;80,0;36,0;40,0;0,450;2\n"
+    ).encode("utf-8")
+    df_sc, err_sc = validate_and_load_uploaded_dataframe(MockUpload("excel_id_comma_dec.csv", csv_semi_comma))
+    assert err_sc is None
+    assert df_sc is not None and df_sc.shape == (3, 8)
+    assert list(df_sc.columns) == [
+        "Traffic_Volume", "Capacity", "Degree_of_Saturation", "Cycle_Time",
+        "Effective_Green_Time", "Red_Time", "Green_Ratio", "Approach_Lanes",
+    ]
+    eng = TrafficPredictionEngine(models_dir=PROJECT_ROOT / "saved_models")
+    res_rf = eng.predict_batch(df_sc, model_name="random_forest", export_csv=False)
+    res_xgb = eng.predict_batch(df_sc, model_name="xgboost", export_csv=False)
+    assert len(res_rf) == 3 and len(res_xgb) == 3
+
 
 def test_02_normal_excel_xlsx_upload():
     """Dataset 3: Normal Excel .xlsx file parses cleanly in memory."""

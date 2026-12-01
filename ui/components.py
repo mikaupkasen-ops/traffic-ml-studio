@@ -903,30 +903,39 @@ def validate_and_load_uploaded_dataframe(
         last_err: Optional[Exception] = None
         for enc in ("utf-8", "utf-8-sig", "latin1", "cp1252"):
             try:
-                # Auto-detect delimiter (supports comma ',' and Indonesian Excel semicolon ';')
-                df_try = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=None, engine="python")
-                if len(df_try.columns) == 1:
-                    first_line = file_bytes.splitlines()[0].decode(enc, errors="ignore") if file_bytes else ""
-                    if ";" in first_line:
-                        df_semi = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=";")
-                        if len(df_semi.columns) > 1:
-                            df_try = df_semi
-                df = df_try
+                # Deterministic header-first delimiter detection (prevents comma-decimals
+                # in data rows from tricking csv.Sniffer on Indonesian Excel ';' CSVs)
+                first_line = ""
+                for raw_line in file_bytes.splitlines():
+                    decoded_line = raw_line.decode(enc).strip()
+                    if decoded_line:
+                        first_line = decoded_line
+                        break
+
+                n_semi = first_line.count(";")
+                n_comma = first_line.count(",")
+                n_tab = first_line.count("\t")
+
+                if n_semi > n_comma and n_semi >= 1:
+                    chosen_sep = ";"
+                elif n_tab > max(n_comma, n_semi) and n_tab >= 1:
+                    chosen_sep = "\t"
+                elif n_comma >= 1:
+                    chosen_sep = ","
+                else:
+                    chosen_sep = None
+
+                if chosen_sep is not None:
+                    df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=chosen_sep)
+                else:
+                    df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=None, engine="python")
                 last_err = None
                 break
             except UnicodeDecodeError as exc:
                 last_err = exc
                 continue
             except Exception as exc:
-                try:
-                    df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc)
-                    last_err = None
-                    break
-                except UnicodeDecodeError as u_exc:
-                    last_err = u_exc
-                    continue
-                except Exception:
-                    return None, f"Berkas CSV `{filename}` rusak atau tidak sesuai format tabel: {exc}"
+                return None, f"Berkas CSV `{filename}` rusak atau tidak sesuai format tabel: {exc}"
         if df is None:
             return None, f"Gagal mendekode karakter berkas CSV `{filename}`: {last_err}"
     else:
