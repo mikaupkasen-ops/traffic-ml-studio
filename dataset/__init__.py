@@ -21,6 +21,9 @@ from .schema_mapper import (
     generate_compatibility_report,
     get_mapping_report,
 )
+from .user_model_trainer import UserModelTrainer, UserTrainingResult, safe_regression_metrics, detect_time_columns
+from .user_prediction_engine import UserPredictionEngine, DualInferenceResult, detect_out_of_domain_rows
+from .user_dataset_pipeline import UserDatasetPipeline, UserSessionWorkspace, ScenarioAnalysisResult
 
 __all__ = [
     "detect_file_format",
@@ -41,4 +44,14 @@ __all__ = [
     "validate_units",
     "generate_compatibility_report",
     "get_mapping_report",
+    "UserModelTrainer",
+    "UserTrainingResult",
+    "safe_regression_metrics",
+    "detect_time_columns",
+    "UserPredictionEngine",
+    "DualInferenceResult",
+    "detect_out_of_domain_rows",
+    "UserDatasetPipeline",
+    "UserSessionWorkspace",
+    "ScenarioAnalysisResult",
 ]

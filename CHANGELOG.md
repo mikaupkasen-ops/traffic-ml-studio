@@ -6,6 +6,19 @@ Format mengacu pada standar [Keep a Changelog](https://keepachangelog.com/id-ID/
 
 ---
 
+## [1.6.3] - 2026-12-01 (Siklus 2: User Dataset Training, Evaluation & Dual Inference)
+
+### Ditambahkan (Added)
+- **Pipeline Dataset Pengguna Terisolasi Sesi (`dataset/user_model_trainer.py`, `dataset/user_prediction_engine.py`, `dataset/user_dataset_pipeline.py`):**
+  - **Skenario A (Dataset Berlabel — `UserModelTrainer`):** Melatih Random Forest dan XGBoost secara terpisah per target (`Delay` dan/atau `Queue_Length`) 100% in-memory pada sesi pengguna, dengan split anti-leakage (imputasi `mean`/`median` di-`fit` strictly pada `X_train`), dukungan *chronological split* saat kolom waktu terdeteksi, guard jumlah sampel minimum, metrik `MAE/MSE/RMSE/R²` pada *test set* yang identik (`R² = None` / `"Tidak tersedia"` bila tak terdefinisi, bukan `0.0`), serta penjelasan komparatif multi-metrik.
+  - **Skenario B (Dual Inference — `UserPredictionEngine`):** Menjalankan Random Forest dan XGBoost secara simultan pada baris input bersih yang identik dengan perbandingan berdampingan, deteksi *Out-of-Domain* terverifikasi, peringatan eksplisit model bawaan sintetis (tanpa metrik akurasi palsu saat target absen), serta dukungan langsung memakai ulang model hasil training sesi pengguna.
+  - **Skenario C (Dataset Tidak Kompatibel):** Menghentikan eksekusi secara aman dengan rincian kolom ditemukan, wajib, hilang, ambigu, dan langkah perbaikan tanpa mengisi fitur hilang dengan angka sembarang.
+  - **Isolasi Multiuser (`UserSessionWorkspace`):** Dataset, model terlatih sesi, hasil prediksi, dan riwayat tersimpan per `session_id` di memori sesi pengguna tanpa pernah menulis ke `saved_models/`.
+- **Integrasi UI Menu 9 (`ui/batch_prediction_view.py`):** Menambahkan deteksi otomatis Skenario A/B/C, panel training & evaluasi in-memory Skenario A, Dual Inference RF vs XGBoost berdampingan, tombol contoh berlabel & tanpa target, serta ekspor laporan sesi `.md` dan `.csv`.
+- **Automated Test Suite (`tests/test_user_dataset_scenarios.py`):** Pengujian menyeluruh 17 cakupan wajib Siklus 2 termasuk uji isolasi dua sesi pengguna independen dan verifikasi 0 mutasi pada `saved_models/` produksi.
+
+---
+
 ## [1.6.2] - 2026-12-01 (Siklus 1: Fondasi Dataset Baru & Koreksi Anti-Leakage)
 
 ### Perbaikan Metodologi Preprocessing (Anti-Leakage)

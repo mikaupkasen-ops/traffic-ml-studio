@@ -1,4 +1,4 @@
-"""Batch Prediction and History View for Traffic ML Studio (Menu 9)."""
+"""Batch Prediction, User Dataset Training (Scenario A), Dual Inference (Scenario B), and History View (Menu 9)."""
 
 from datetime import datetime
 from pathlib import Path
@@ -6,7 +6,8 @@ import io
 import pandas as pd
 import streamlit as st
 
-from dataset.schema_mapper import apply_mapping, generate_compatibility_report
+from dataset.schema_mapper import apply_mapping
+from dataset.user_dataset_pipeline import UserDatasetPipeline, UserSessionWorkspace
 from prediction.prediction_engine import TrafficPredictionEngine
 from ui.components import (
     BADGE_INFO,
@@ -25,61 +26,63 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def get_prediction_engine() -> TrafficPredictionEngine:
-    """Return shared cached TrafficPredictionEngine instance."""
+    """Return shared cached read-only TrafficPredictionEngine instance."""
     return get_shared_prediction_engine()
 
 
+def _get_user_workspace() -> UserSessionWorkspace:
+    """Return strictly per-session isolated UserSessionWorkspace from st.session_state."""
+    if "user_workspace" not in st.session_state or not isinstance(
+        st.session_state["user_workspace"], UserSessionWorkspace
+    ):
+        st.session_state["user_workspace"] = UserSessionWorkspace()
+    return st.session_state["user_workspace"]
+
+
 def render_batch_prediction_page():
-    """Render the Batch Prediction and Inference History page."""
+    """Render Batch Prediction, Scenario A/B/C User Dataset Pipeline, and Session History."""
     render_page_header(
         category="HASIL & PELAPORAN",
         menu_number=9,
         title="Prediksi Batch & Riwayat",
-        description="Inferensi massal multi-baris dari berkas CSV multi-persimpangan secara otomatis menggunakan TrafficPredictionEngine.",
+        description="Analisis dataset pengguna terisolasi per sesi: Skenario A (Training & Evaluasi RF vs XGBoost), Skenario B (Dual Inference RF vs XGBoost), dan Skenario C (Validasi Skema).",
         badges=[
-            ("Inferensi Batch", BADGE_PRIMARY),
-            ("Multi-Baris CSV", BADGE_NAVY),
-            ("Riwayat Inferensi", BADGE_INFO),
+            ("Skenario A / B / C", BADGE_PRIMARY),
+            ("Dual RF vs XGBoost", BADGE_NAVY),
+            ("Isolasi Sesi In-Memory", BADGE_INFO),
         ],
     )
 
     render_disclaimer_banner()
 
     engine = get_prediction_engine()
+    pipeline = UserDatasetPipeline(pretrained_engine=engine)
+    workspace = _get_user_workspace()
 
-    # Session state for tracking prediction history
+    # Preserve legacy session state keys for backward compatibility
     if "batch_history" not in st.session_state:
         st.session_state["batch_history"] = []
 
-    # 1. Pilihan Model untuk Batch
-    st.markdown('<div class="traffic-section-header">1. Pemilihan Algoritma Model Inferensi</div>', unsafe_allow_html=True)
-    col_m1, col_m2 = st.columns(2)
-
-    with col_m1:
-        model_name = st.selectbox(
-            "Algoritma Model:",
-            ["random_forest", "xgboost"],
-            format_func=lambda x: "Random Forest Regressor" if x == "random_forest" else "XGBoost Regressor",
-        )
-    with col_m2:
-        model_variant = st.selectbox(
-            "Varian Model:",
-            ["Baseline", "Optimized"],
-            help="Baseline: model default. Optimized: model hasil hyperparameter tuning.",
-        )
-
-    model_key = f"{model_name}_optimized" if model_variant == "Optimized" else model_name
-
-    # 2. Upload File CSV / Excel
-    st.markdown('<div class="traffic-section-header">2. Unggah Berkas Dataset Input (CSV / Excel)</div>', unsafe_allow_html=True)
+    # 1. Upload File CSV / Excel atau Contoh Bawaan
+    st.markdown('<div class="traffic-section-header">1. Unggah Dataset Pengguna (CSV / Excel) atau Contoh Bawaan</div>', unsafe_allow_html=True)
     uploaded_file = st.file_uploader(
-        f"Pilih Berkas CSV atau Excel untuk Batch Prediction (Maks. {MAX_UPLOAD_SIZE_MB} MB):",
+        f"Pilih Berkas CSV atau Excel (Maks. {MAX_UPLOAD_SIZE_MB} MB):",
         type=["csv", "xlsx", "xls"],
-        help="Berkas diproses secara terisolasi di memori sesi Anda (tidak disimpan permanen di server) dan harus memuat 8 fitur input fisik atau nama kolom alias yang didukung.",
+        help="Mendukung CSV pemisah koma/titik koma (Excel Indonesia) & XLSX. Diproses 100% di memori sesi Anda tanpa disimpan ke server atau menimpa model bawaan.",
     )
 
-    st.caption("Atau gunakan berkas konfigurasi sampel bawaan:")
-    use_sample = st.button("Gunakan Contoh Bawaan: dataset/sample_intersection.csv")
+    col_smp1, col_smp2, col_smp3 = st.columns([2, 2, 1])
+    with col_smp1:
+        use_sample_unlabeled = st.button("Contoh Tanpa Target: sample_intersection.csv", use_container_width=True)
+    with col_smp2:
+        use_sample_labeled = st.button("Contoh Berlabel: dummy_traffic.csv (1.500 Baris)", use_container_width=True)
+    with col_smp3:
+        if st.button("Reset Sesi", use_container_width=True):
+            workspace.clear()
+            st.session_state["batch_sample_mode"] = None
+            st.session_state["last_batch_result"] = None
+            st.session_state["batch_history"] = []
+            st.rerun()
 
     df_input = None
     input_source_name = ""
@@ -94,97 +97,273 @@ def render_batch_prediction_page():
             return
         df_input = df_loaded
         input_source_name = uploaded_file.name
-        st.session_state["batch_use_sample"] = False
-    elif use_sample:
-        st.session_state["batch_use_sample"] = True
+        st.session_state["batch_sample_mode"] = None
+    elif use_sample_unlabeled:
+        st.session_state["batch_sample_mode"] = "sample_intersection.csv"
+    elif use_sample_labeled:
+        st.session_state["batch_sample_mode"] = "dummy_traffic.csv"
 
-    if df_input is None and st.session_state.get("batch_use_sample"):
-        sample_path = PROJECT_ROOT / "dataset" / "sample_intersection.csv"
+    if df_input is None and st.session_state.get("batch_sample_mode"):
+        sample_name = st.session_state["batch_sample_mode"]
+        sample_path = PROJECT_ROOT / "dataset" / sample_name
         if sample_path.exists():
             df_input = pd.read_csv(sample_path)
-            input_source_name = "sample_intersection.csv"
+            input_source_name = sample_name
         else:
-            st.error("Berkas `sample_intersection.csv` tidak ditemukan.")
+            st.error(f"Berkas `{sample_name}` tidak ditemukan.")
             return
 
+    # 2. Analisis Skema & Klasifikasi Skenario A / B / C
     if df_input is not None:
-        st.markdown(f"**Pratinjau Data Input (`{input_source_name}` • {len(df_input):,} Baris):**")
+        analysis = pipeline.load_into_workspace(workspace, df_input, dataset_name=input_source_name)
+
+        st.markdown(f"**Pratinjau Data Input (`{input_source_name}` • {analysis.row_count:,} Baris × {analysis.column_count} Kolom • Sesi `{workspace.session_id}`):**")
         st.dataframe(df_input.head(10), use_container_width=True)
 
-        # Check feature compatibility for batch inference (targets are optional for inference)
-        compat = generate_compatibility_report(df_input, dataset_name=input_source_name)
-        missing_features = compat.get("missing_features", [])
-        ambiguous_cols = compat.get("ambiguous_columns", {})
-        col_mapping = compat.get("mapping", {})
-
-        if ambiguous_cols:
+        # SKENARIO C: Incompatible Schema -> Stop safely with full actionable guidance
+        if analysis.scenario == "C_INCOMPATIBLE_SCHEMA":
             st.error(
-                f"⚠️ Ditemukan kolom ambigu pada dataset: {ambiguous_cols}. "
-                "Harap perjelas nama kolom sebelum menjalankan inferensi.",
-                icon="❌",
+                "❌ **SKENARIO C — Dataset Tidak Kompatibel dengan Skema Model.** "
+                "Sistem menghentikan proses untuk mencegah prediksi yang tidak valid (fitur hilang tidak diisi angka sembarang).",
             )
-            return
-        if missing_features:
-            st.error(
-                f"⚠️ Dataset belum memiliki seluruh 8 fitur fisik wajib. "
-                f"Fitur yang belum ditemukan: {missing_features}. "
-                "Harap lengkapi kolom file sebelum melanjutkan.",
-                icon="❌",
-            )
+            col_c1, col_c2 = st.columns(2)
+            with col_c1:
+                st.markdown(f"**Kolom Ditemukan ({len(analysis.found_columns)}):** `{', '.join(analysis.found_columns)}`")
+                st.markdown(f"**Fitur Wajib Standar ({len(analysis.required_features)}):** `{', '.join(analysis.required_features)}`")
+            with col_c2:
+                st.markdown(f"**Fitur Belum Tersedia ({len(analysis.missing_features)}):** `{', '.join(analysis.missing_features) if analysis.missing_features else 'Tidak ada'}`")
+                if analysis.ambiguous_columns:
+                    st.markdown(f"**Kolom Ambigu:** `{analysis.ambiguous_columns}`")
+            if analysis.fix_recommendations:
+                st.markdown("**Langkah Perbaikan Dataset:**")
+                for step in analysis.fix_recommendations:
+                    st.markdown(f"- {step}")
             return
 
-        status_label = compat.get("status", "INFERENCE READY")
-        if status_label == "NOT COMPATIBLE":
-            status_label = "INFERENCE READY (8/8 Fitur Fisik Lengkap)"
-        st.success(f"✅ Skema data siap untuk inferensi batch ({status_label}). Seluruh 8 fitur fisik terpetakan.")
+        # Banner Skenario A vs B
+        if analysis.scenario == "A_TRAINING_AND_EVALUATION":
+            st.success(
+                f"✅ **SKENARIO A TERDETEKSI (Dataset Berlabel)** — "
+                f"Fitur terpetakan: **{len(analysis.available_features)}/8**, "
+                f"Target tersedia: **{', '.join(analysis.available_targets)}**. "
+                "Anda dapat melatih & mengevaluasi Random Forest vs XGBoost secara terisolasi di sesi Anda, atau menjalankan Dual Inference."
+            )
+        else:
+            st.success(
+                f"✅ **SKENARIO B TERDETEKSI (INFERENCE READY • Tanpa Target)** — "
+                f"Seluruh **{len(analysis.available_features)}/8** fitur fisik terpetakan. "
+                "Mode Dual Inference (Random Forest vs XGBoost) siap dijalankan."
+            )
 
-        # 3. Eksekusi Batch Prediction (strictly in-memory per user session; export_csv=False)
-        st.markdown('<div class="traffic-section-header">3. Eksekusi Inferensi Batch</div>', unsafe_allow_html=True)
-        if st.button("Jalankan Batch Prediction", type="primary", use_container_width=True):
-            try:
-                with st.spinner(f"Mengeksekusi inferensi batch untuk {len(df_input):,} baris data..."):
-                    df_mapped = apply_mapping(df_input, col_mapping) if col_mapping else df_input.copy()
-                    df_result = engine.predict_batch(
-                        input_data=df_mapped,
-                        model_name=model_key,
-                        targets=["Delay", "Queue_Length"],
-                        export_csv=False,
+        # =====================================================================
+        # SKENARIO A PANEL: Training & Evaluasi RF vs XGBoost (In-Memory Sesi)
+        # =====================================================================
+        if analysis.scenario == "A_TRAINING_AND_EVALUATION":
+            st.markdown('<div class="traffic-section-header">2A. Skenario A — Training & Evaluasi Random Forest vs XGBoost (Sesi Terisolasi)</div>', unsafe_allow_html=True)
+            st.caption(
+                "Pelatihan dilakukan 100% di memori sesi Anda menggunakan split anti-leakage (imputasi hanya di-fit pada X_train) "
+                "dan tidak pernah menimpa model bawaan di server."
+            )
+
+            col_ta1, col_ta2, col_ta3 = st.columns(3)
+            with col_ta1:
+                train_missing_strategy = st.selectbox(
+                    "Strategi Missing Values (Anti-Leakage):",
+                    ["drop", "median", "mean"],
+                    format_func=lambda x: {
+                        "drop": "Buang baris kosong (drop)",
+                        "median": "Imputasi Median (fit X_train saja)",
+                        "mean": "Imputasi Mean (fit X_train saja)",
+                    }[x],
+                    key="siklus2_train_missing",
+                )
+            with col_ta2:
+                split_options = ["random", "chronological"]
+                default_split_idx = 1 if analysis.time_columns_detected else 0
+                split_choice = st.selectbox(
+                    "Strategi Train/Test Split (80:20):",
+                    split_options,
+                    index=default_split_idx,
+                    format_func=lambda x: "Chronological Split (Urutan Waktu)" if x == "chronological" else "Random Split (seed=42)",
+                    key="siklus2_split_mode",
+                )
+            with col_ta3:
+                time_col_selected = None
+                if split_choice == "chronological" and analysis.time_columns_detected:
+                    time_col_selected = st.selectbox(
+                        "Kolom Waktu:",
+                        analysis.time_columns_detected,
+                        key="siklus2_time_col",
+                    )
+                else:
+                    st.caption(
+                        f"Kolom waktu terdeteksi: `{', '.join(analysis.time_columns_detected) if analysis.time_columns_detected else 'Tidak ada'}`"
                     )
 
-                st.session_state["last_batch_result"] = df_result
+            if st.button("🚀 Latih & Evaluasi Random Forest vs XGBoost (Sesi Ini)", type="primary", use_container_width=True):
+                try:
+                    with st.spinner("Melatih Random Forest & XGBoost secara terisolasi pada sesi Anda..."):
+                        tr_res = pipeline.run_scenario_a_training(
+                            workspace=workspace,
+                            missing_strategy=train_missing_strategy,
+                            test_size=0.20,
+                            chronological=(split_choice == "chronological"),
+                            time_column=time_col_selected,
+                        )
+                    st.success(
+                        f"Training selesai! Model RF & XGBoost untuk target {', '.join(tr_res.target_names)} "
+                        f"tersimpan di memori sesi `{workspace.session_id}` (Train={tr_res.n_train}, Test={tr_res.n_test})."
+                    )
+                except Exception as exc:
+                    st.error(f"Gagal menjalankan training Skenario A: {exc}")
 
-                # Record in history
-                st.session_state["batch_history"].append({
-                    "Waktu": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "Sumber": input_source_name,
-                    "Model": model_key.upper(),
-                    "Jumlah Baris": len(df_result),
-                    "Rata-rata Delay (s)": round(float(df_result["Predicted_Delay"].mean()), 2) if "Predicted_Delay" in df_result else 0.0,
-                    "Rata-rata Queue (m)": round(float(df_result["Predicted_Queue_Length"].mean()), 2) if "Predicted_Queue_Length" in df_result else 0.0,
-                })
+        # Display Scenario A Evaluation Results if present in this session
+        if workspace.training_result is not None:
+            tr = workspace.training_result
+            cr = tr.cleaning_report
+            st.markdown('<div class="traffic-section-header">Hasil Evaluasi Skenario A (Random Forest vs XGBoost pada Test Set Sama)</div>', unsafe_allow_html=True)
 
-                st.success(f"Inferensi batch selesai! {len(df_result)} baris berhasil diprediksi.")
+            for w in tr.warnings:
+                st.warning(w)
 
-            except Exception as e:
-                st.error(f"Gagal mengeksekusi batch prediction: {e}")
+            col_cr1, col_cr2, col_cr3, col_cr4 = st.columns(4)
+            with col_cr1:
+                render_kpi_card("Baris Awal", f"{cr.initial_rows:,}", unit="baris", subtitle=f"Duplikat: {cr.duplicate_rows_removed}", accent_color="#142D4E")
+            with col_cr2:
+                render_kpi_card("Baris Valid Akhir", f"{cr.final_rows:,}", unit="baris", subtitle=f"Train {tr.n_train} • Test {tr.n_test}", accent_color="#16A34A")
+            with col_cr3:
+                render_kpi_card("Imputasi / Dibuang", f"{cr.values_imputed} / {cr.rows_dropped_missing}", unit="sel/baris", subtitle=f"Karantina anomali: {cr.invalid_rows_quarantined}", accent_color="#2563EB")
+            with col_cr4:
+                render_kpi_card("Metadata Dipisahkan", f"{len(cr.metadata_columns_excluded)}", unit="kolom", subtitle="Tidak masuk fitur X", accent_color="#0F9D91")
 
-    # Display Current Batch Results
+            eval_display = tr.evaluation_df.copy()
+            eval_display["R2"] = eval_display["R2"].apply(lambda v: f"{v:.4f}" if pd.notna(v) else "Tidak tersedia")
+            eval_display["CV_RMSE_Mean"] = eval_display["CV_RMSE_Mean"].apply(lambda v: f"{v:.4f}" if pd.notna(v) else "-")
+            eval_display["CV_RMSE_Std"] = eval_display["CV_RMSE_Std"].apply(lambda v: f"{v:.4f}" if pd.notna(v) else "-")
+            st.dataframe(eval_display, use_container_width=True, hide_index=True)
+
+            for tgt, summ in tr.target_summaries.items():
+                st.info(f"**Target `{tgt}`:** {summ['explanation']}")
+
+        # =====================================================================
+        # SKENARIO B PANEL: Dual Inference (RF vs XGBoost) & Single Batch Mode
+        # =====================================================================
+        st.markdown('<div class="traffic-section-header">2B. Eksekusi Inferensi Batch (Dual RF vs XGBoost atau Model Tunggal)</div>', unsafe_allow_html=True)
+
+        col_m1, col_m2, col_m3 = st.columns(3)
+        with col_m1:
+            exec_mode = st.selectbox(
+                "Mode Inferensi:",
+                ["dual_rf_xgb", "single_model"],
+                format_func=lambda x: "Dual Inference (RF vs XGBoost Berdampingan)" if x == "dual_rf_xgb" else "Model Tunggal (Baseline / Optimized)",
+                key="siklus2_exec_mode",
+            )
+
+        with col_m2:
+            if exec_mode == "dual_rf_xgb":
+                source_choices = ["pretrained_synthetic", "pretrained_synthetic_optimized"]
+                if workspace.training_result is not None:
+                    source_choices.insert(0, "user_session_trained")
+                dual_source = st.selectbox(
+                    "Sumber Model Dual Inference:",
+                    source_choices,
+                    format_func=lambda x: {
+                        "user_session_trained": f"Model Terlatih Sesi Anda ({workspace.training_result.dataset_name})" if workspace.training_result else "Model Sesi",
+                        "pretrained_synthetic": "Model Bawaan Sintetis (Baseline)",
+                        "pretrained_synthetic_optimized": "Model Bawaan Sintetis (Optimized)",
+                    }[x],
+                    key="siklus2_dual_source",
+                )
+            else:
+                model_name = st.selectbox(
+                    "Algoritma Model:",
+                    ["random_forest", "xgboost"],
+                    format_func=lambda x: "Random Forest Regressor" if x == "random_forest" else "XGBoost Regressor",
+                )
+        with col_m3:
+            if exec_mode == "dual_rf_xgb":
+                infer_missing_strategy = st.selectbox(
+                    "Penanganan Missing Values:",
+                    ["drop", "median", "mean"],
+                    format_func=lambda x: {"drop": "Karantina baris kosong (drop)", "median": "Imputasi Median", "mean": "Imputasi Mean"}[x],
+                    key="siklus2_infer_missing",
+                )
+            else:
+                model_variant = st.selectbox(
+                    "Varian Model:",
+                    ["Baseline", "Optimized"],
+                    help="Baseline: model default. Optimized: model hasil hyperparameter tuning.",
+                )
+
+        if exec_mode == "dual_rf_xgb":
+            if st.button("Jalankan Dual Inference (RF vs XGBoost)", type="primary", use_container_width=True):
+                try:
+                    with st.spinner(f"Mengeksekusi Dual Inference RF & XGBoost untuk {len(df_input):,} baris data..."):
+                        dual_res = pipeline.run_scenario_b_dual_inference(
+                            workspace=workspace,
+                            model_source=dual_source,
+                            missing_strategy=infer_missing_strategy,
+                        )
+                    st.session_state["last_batch_result"] = dual_res.results_df
+                    st.session_state["batch_history"].append({
+                        "Waktu": dual_res.executed_at,
+                        "Sumber": input_source_name,
+                        "Model": f"DUAL RF+XGB ({dual_source})",
+                        "Jumlah Baris": len(dual_res.results_df),
+                        "Rata-rata Delay (s)": dual_res.comparison_summary.get("Delay", {}).get("rf_mean", 0.0),
+                        "Rata-rata Queue (m)": dual_res.comparison_summary.get("Queue_Length", {}).get("rf_mean", 0.0),
+                    })
+                    st.success(f"Dual Inference selesai! {len(dual_res.results_df):,} baris valid berhasil diprediksi oleh RF dan XGBoost.")
+                except Exception as exc:
+                    st.error(f"Gagal mengeksekusi Dual Inference: {exc}")
+        else:
+            model_key = f"{model_name}_optimized" if model_variant == "Optimized" else model_name
+            if st.button("Jalankan Batch Prediction", type="primary", use_container_width=True):
+                try:
+                    with st.spinner(f"Mengeksekusi inferensi batch untuk {len(df_input):,} baris data..."):
+                        df_mapped = apply_mapping(df_input, analysis.mapping) if analysis.mapping else df_input.copy()
+                        df_result = engine.predict_batch(
+                            input_data=df_mapped,
+                            model_name=model_key,
+                            targets=["Delay", "Queue_Length"],
+                            export_csv=False,
+                        )
+                    st.session_state["last_batch_result"] = df_result
+                    st.session_state["batch_history"].append({
+                        "Waktu": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        "Sumber": input_source_name,
+                        "Model": model_key.upper(),
+                        "Jumlah Baris": len(df_result),
+                        "Rata-rata Delay (s)": round(float(df_result["Predicted_Delay"].mean()), 2) if "Predicted_Delay" in df_result else 0.0,
+                        "Rata-rata Queue (m)": round(float(df_result["Predicted_Queue_Length"].mean()), 2) if "Predicted_Queue_Length" in df_result else 0.0,
+                    })
+                    st.success(f"Inferensi batch selesai! {len(df_result):,} baris berhasil diprediksi.")
+                except Exception as exc:
+                    st.error(f"Gagal mengeksekusi batch prediction: {exc}")
+
+    # 3. Display Dual Inference Comparison Summary if present
+    if workspace.inference_result is not None:
+        ir = workspace.inference_result
+        st.markdown('<div class="traffic-section-header">3. Ringkasan Komparasi Dual Inference (RF vs XGBoost)</div>', unsafe_allow_html=True)
+        for w in ir.warnings:
+            st.warning(w)
+
+        col_d1, col_d2, col_d3, col_d4 = st.columns(4)
+        d_sum = ir.comparison_summary.get("Delay", {})
+        q_sum = ir.comparison_summary.get("Queue_Length", {})
+        with col_d1:
+            render_kpi_card("RF vs XGB Delay", f"{d_sum.get('rf_mean', 0.0):.2f} / {d_sum.get('xgb_mean', 0.0):.2f}", unit="s/smp", subtitle=f"Δ Rata-rata: {d_sum.get('mean_abs_diff', 0.0):.2f}s", accent_color="#2563EB")
+        with col_d2:
+            render_kpi_card("RF vs XGB Queue", f"{q_sum.get('rf_mean', 0.0):.2f} / {q_sum.get('xgb_mean', 0.0):.2f}", unit="m", subtitle=f"Δ Rata-rata: {q_sum.get('mean_abs_diff', 0.0):.2f}m", accent_color="#0F9D91")
+        with col_d3:
+            render_kpi_card("Out-of-Domain", f"{ir.out_of_domain_count}", unit="baris", subtitle=f"Dari {len(ir.results_df)} baris valid", accent_color="#D97706" if ir.out_of_domain_count > 0 else "#16A34A")
+        with col_d4:
+            render_kpi_card("Baris Dikarantina", f"{ir.cleaning_report.invalid_rows_quarantined + ir.cleaning_report.rows_dropped_missing}", unit="baris", subtitle=f"Awal: {ir.cleaning_report.initial_rows} baris", accent_color="#142D4E")
+
+    # 4. Display Current Batch Results Table & Downloads
     df_batch_res = st.session_state.get("last_batch_result")
     if df_batch_res is not None:
-        st.markdown('<div class="traffic-section-header">4. Hasil Prediksi Batch</div>', unsafe_allow_html=True)
-
-        # Batch KPI summary
-        col_b1, col_b2, col_b3, col_b4 = st.columns(4)
-        with col_b1:
-            render_kpi_card("Total Baris", f"{len(df_batch_res)}", unit="baris", subtitle="Data terprediksi", accent_color="#142D4E")
-        with col_b2:
-            m_delay = df_batch_res["Predicted_Delay"].mean() if "Predicted_Delay" in df_batch_res else 0.0
-            render_kpi_card("Rata-rata Delay", f"{m_delay:.2f}", unit="s/smp", subtitle="Mean Delay", accent_color="#2563EB")
-        with col_b3:
-            m_queue = df_batch_res["Predicted_Queue_Length"].mean() if "Predicted_Queue_Length" in df_batch_res else 0.0
-            render_kpi_card("Rata-rata Queue", f"{m_queue:.2f}", unit="m", subtitle="Mean Queue", accent_color="#0F9D91")
-        with col_b4:
-            render_kpi_card("Model Inferensi", model_key.upper(), unit="", subtitle="Engine active", accent_color="#16A34A")
+        st.markdown('<div class="traffic-section-header">4. Tabel Hasil Prediksi Batch</div>', unsafe_allow_html=True)
 
         # Filter controls (defensively handle numeric coercion for comma/text inputs)
         if "Traffic_Volume" in df_batch_res.columns:
@@ -205,18 +384,31 @@ def render_batch_prediction_page():
 
         st.dataframe(df_filtered, use_container_width=True)
 
-        # Download button for batch result
-        csv_buffer = io.StringIO()
-        df_filtered.to_csv(csv_buffer, index=False)
-        st.download_button(
-            label="📥 Unduh Hasil Prediksi Batch (.CSV)",
-            data=csv_buffer.getvalue(),
-            file_name=f"batch_predictions_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
+        col_dl1, col_dl2 = st.columns(2)
+        with col_dl1:
+            csv_buffer = io.StringIO()
+            df_filtered.to_csv(csv_buffer, index=False)
+            st.download_button(
+                label="📥 Unduh Hasil Prediksi Batch (.CSV)",
+                data=csv_buffer.getvalue(),
+                file_name=f"batch_predictions_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+        with col_dl2:
+            md_report = pipeline.build_session_report_markdown(workspace)
+            st.download_button(
+                label="📄 Unduh Laporan Ringkasan Sesi (.MD)",
+                data=md_report,
+                file_name=f"session_report_{workspace.session_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md",
+                mime="text/markdown",
+                use_container_width=True,
+            )
 
-    # 5. History Table
-    if st.session_state["batch_history"]:
-        st.markdown('<div class="traffic-section-header">5. Riwayat Eksekusi Inferensi Batch (Sesi Aktif)</div>', unsafe_allow_html=True)
-        st.dataframe(pd.DataFrame(st.session_state["batch_history"]), use_container_width=True, hide_index=True)
+    # 5. History Table (Isolated per User Session)
+    if st.session_state["batch_history"] or workspace.history:
+        st.markdown('<div class="traffic-section-header">5. Riwayat Eksekusi Inferensi & Training (Sesi Aktif Terisolasi)</div>', unsafe_allow_html=True)
+        if workspace.history:
+            st.dataframe(pd.DataFrame(workspace.history), use_container_width=True, hide_index=True)
+        elif st.session_state["batch_history"]:
+            st.dataframe(pd.DataFrame(st.session_state["batch_history"]), use_container_width=True, hide_index=True)
