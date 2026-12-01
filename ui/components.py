@@ -929,6 +929,17 @@ def validate_and_load_uploaded_dataframe(
                     df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=chosen_sep)
                 else:
                     df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=None, engine="python")
+
+                # Normalize text-stored numeric columns (e.g. Indonesian comma decimals '0,850', '850,0')
+                # strictly when every non-empty cell in the column is validly numeric (preserves text columns)
+                from preprocessing.preprocessing import coerce_numeric_series
+
+                for col in df.columns:
+                    if df[col].dtype == object or str(df[col].dtype) == "string":
+                        num_ser, coerced, unparseable = coerce_numeric_series(df[col])
+                        if coerced > 0 and unparseable == 0:
+                            df[col] = num_ser
+
                 last_err = None
                 break
             except UnicodeDecodeError as exc:

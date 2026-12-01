@@ -109,6 +109,10 @@ def test_01_normal_csv_and_semicolon_excel_id_csv():
     df_sc, err_sc = validate_and_load_uploaded_dataframe(MockUpload("excel_id_comma_dec.csv", csv_semi_comma))
     assert err_sc is None
     assert df_sc is not None and df_sc.shape == (3, 8)
+    assert np.issubdtype(df_sc["Traffic_Volume"].dtype, np.number)
+    assert pytest.approx(650.0) == float(df_sc["Traffic_Volume"].min())
+    assert pytest.approx(920.0) == float(df_sc["Traffic_Volume"].max())
+    assert pytest.approx(0.444) == float(df_sc["Green_Ratio"].iloc[0])
     assert list(df_sc.columns) == [
         "Traffic_Volume", "Capacity", "Degree_of_Saturation", "Cycle_Time",
         "Effective_Green_Time", "Red_Time", "Green_Ratio", "Approach_Lanes",

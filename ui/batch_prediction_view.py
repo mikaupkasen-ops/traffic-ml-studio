@@ -186,13 +186,18 @@ def render_batch_prediction_page():
         with col_b4:
             render_kpi_card("Model Inferensi", model_key.upper(), unit="", subtitle="Engine active", accent_color="#16A34A")
 
-        # Filter controls
+        # Filter controls (defensively handle numeric coercion for comma/text inputs)
         if "Traffic_Volume" in df_batch_res.columns:
-            min_v = float(df_batch_res["Traffic_Volume"].min())
-            max_v = float(df_batch_res["Traffic_Volume"].max())
-            if min_v < max_v:
-                vol_range = st.slider("Filter Berdasarkan Rentang Volume Lalu Lintas:", min_value=min_v, max_value=max_v, value=(min_v, max_v))
-                df_filtered = df_batch_res[(df_batch_res["Traffic_Volume"] >= vol_range[0]) & (df_batch_res["Traffic_Volume"] <= vol_range[1])]
+            vol_num = pd.to_numeric(df_batch_res["Traffic_Volume"], errors="coerce")
+            valid_vols = vol_num.dropna()
+            if not valid_vols.empty:
+                min_v = float(valid_vols.min())
+                max_v = float(valid_vols.max())
+                if min_v < max_v:
+                    vol_range = st.slider("Filter Berdasarkan Rentang Volume Lalu Lintas:", min_value=min_v, max_value=max_v, value=(min_v, max_v))
+                    df_filtered = df_batch_res[(vol_num >= vol_range[0]) & (vol_num <= vol_range[1])]
+                else:
+                    df_filtered = df_batch_res
             else:
                 df_filtered = df_batch_res
         else:
