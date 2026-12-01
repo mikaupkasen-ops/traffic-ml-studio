@@ -1,4 +1,4 @@
-"""Shared UI Components, Styling and Helper Functions for Traffic ML Studio (v1.6.0).
+"""Shared UI Components, Styling and Helper Functions for Traffic ML Studio (v1.6.4).
 
 Modern Traffic Analytics Dashboard:
 - Professional, Minimalist, Clean, Data-driven, Consistent.
@@ -17,6 +17,14 @@ import streamlit as st
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# =============================================================================
+# APPLICATION METADATA CONSTANTS (Single Source of Truth across UI & Exports)
+# =============================================================================
+APP_VERSION = "v1.6.4"
+CORE_ENGINE_VERSION = "v1.6.4"
+VERIFIED_TEST_COUNT = 226
+VERIFIED_TEST_LABEL = f"{VERIFIED_TEST_COUNT} / {VERIFIED_TEST_COUNT} Tests (100%)"
 
 # =============================================================================
 # COLOR PALETTE CONSTANTS
@@ -152,16 +160,17 @@ def apply_custom_css():
         .traffic-kpi-value-row {{
             display: flex;
             align-items: baseline;
+            flex-wrap: wrap;
             gap: 6px;
             margin-bottom: 4px;
         }}
 
         .traffic-kpi-value {{
-            font-size: 1.6rem;
+            font-size: 1.48rem;
             font-weight: 700;
             color: {COLOR_NAVY};
             line-height: 1.15;
-            word-break: break-word;
+            white-space: nowrap;
         }}
 
         .traffic-kpi-unit {{
@@ -406,8 +415,8 @@ def render_page_header(
         f'<p class="traffic-header-desc">{description}</p>'
         f'</div>'
         f'<div style="display:flex; align-items:center; gap:6px; margin-top:2px;">'
-        f'<span style="background:#F1F5F9; color:#475569; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #CBD5E1;">v1.6.0 Studio</span>'
-        f'<span style="background:#F0FDF4; color:#166534; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #BBF7D0;">● 117 Tests Passing</span>'
+        f'<span style="background:#F1F5F9; color:#475569; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #CBD5E1;">{APP_VERSION} Studio</span>'
+        f'<span style="background:#F0FDF4; color:#166534; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #BBF7D0;">● {VERIFIED_TEST_COUNT} Tests Passing</span>'
         f'{badges_html}'
         f'</div>'
         f'</div>'
@@ -615,9 +624,9 @@ def render_sidebar() -> str:
                     <span style="color:{COLOR_SUCCESS};">●</span> Status Sistem Backend
                 </div>
                 <div style="color:{COLOR_TEXT_SECONDARY}; line-height:1.5;">
-                    Core Engine: <b>v1.4.0</b><br>
-                    Dashboard UI: <b>v1.6.0 Studio</b><br>
-                    Pengujian: <b style="color:{COLOR_SUCCESS};">117 / 117 Tests (100%)</b><br>
+                    Core Engine: <b>{CORE_ENGINE_VERSION}</b><br>
+                    Dashboard UI: <b>{APP_VERSION} Studio</b><br>
+                    Pengujian: <b style="color:{COLOR_SUCCESS};">{VERIFIED_TEST_LABEL}</b><br>
                     Lokasi Studi: <b>Kota Kupang, NTT</b>
                 </div>
             </div>
@@ -850,6 +859,37 @@ def get_shared_prediction_engine():
         models_dir=PROJECT_ROOT / "saved_models",
         output_dir=PROJECT_ROOT / "results" / "predictions_output",
     )
+
+
+def get_user_session_workspace():
+    """Return strictly per-session isolated UserSessionWorkspace from st.session_state.
+
+    Shared across Menu 2 (Dataset Explorer), Menu 9 (Batch Prediction & Training),
+    Menu 5 (Model Evaluation), and Menu 10 (Export Report) within the SAME user
+    browser session, while remaining 100% isolated between concurrent users.
+    """
+    from dataset.user_dataset_pipeline import UserSessionWorkspace
+
+    if "user_workspace" not in st.session_state or not isinstance(
+        st.session_state["user_workspace"], UserSessionWorkspace
+    ):
+        st.session_state["user_workspace"] = UserSessionWorkspace()
+    return st.session_state["user_workspace"]
+
+
+def reset_user_session_workspace():
+    """Clear only the active user's session workspace and related batch UI state."""
+    workspace = get_user_session_workspace()
+    workspace.clear()
+    for key in (
+        "batch_sample_mode",
+        "last_batch_result",
+        "batch_history",
+        "explorer_dataset_sig",
+    ):
+        if key in st.session_state:
+            st.session_state[key] = [] if key == "batch_history" else None
+    return workspace
 
 
 def validate_and_load_uploaded_dataframe(

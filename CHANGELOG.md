@@ -6,6 +6,29 @@ Format mengacu pada standar [Keep a Changelog](https://keepachangelog.com/id-ID/
 
 ---
 
+## [1.6.4] - 2026-12-01 (Siklus 3: Integrasi UI Lintas Menu 2 → 9 → 5 → 10)
+
+### Ditambahkan & Diintegrasikan (Added & Integrated)
+- **Alur Unggah Satu Kali Lintas Menu (`UserSessionWorkspace` bersama via `ui/components.py`):**
+  - Menambahkan `get_user_session_workspace()` dan `reset_user_session_workspace()` berbasis `st.session_state["user_workspace"]` yang terisolasi ketat per sesi browser pengguna serta dibagikan lintas **Menu 2 → Menu 9 → Menu 5 → Menu 10** tanpa unggah ulang.
+  - Memperluas `UserSessionWorkspace` dengan `active_source_label`, `manual_mapping`, dan `cleaning_preview_report`, serta menjaga model sesi tetap utuh saat rerun ketika dataset dan pemetaan tidak berubah.
+- **Menu 2 (`ui/dataset_explorer.py`) — Pemetaan Kolom Manual & Audit Pembersihan:**
+  - Menambahkan antarmuka pemetaan kolom manual (8 fitur input + 2 target opsional), deteksi & peringatan eksplisit kolom ambigu tanpa auto-map diam-diam, pratinjau `DatasetCleaningReport` non-destruktif, status Skenario A/B/C, serta sinkronisasi langsung ke `UserSessionWorkspace`.
+- **Menu 9 (`ui/batch_prediction_view.py`) — Pembacaan Otomatis Workspace & Perbaikan UX Training:**
+  - Otomatis membaca dataset dan pemetaan manual yang sudah dimuat di Menu 2 tanpa unggah ulang.
+  - Memperbaiki indikator proses training Skenario A & Dual Inference menggunakan `st.status(..., state="complete")` sehingga indikator selesai bersih, hasil evaluasi langsung tampil pada render pass yang sama tanpa klik tambahan, dan tidak memicu loop retraining.
+- **Menu 5 (`ui/model_evaluation.py`) — Pemisahan Tegas Evaluasi Sintetis vs Dataset Pengguna:**
+  - Memisahkan evaluasi menjadi dua tab independen: **Tab 1 (`Evaluasi Model Bawaan — Data Sintetis`)** dan **Tab 2 (`Evaluasi Dataset Pengguna — Sesi Aktif`)** lengkap dengan metrik `MAE/MSE/RMSE/R²` (`R² = "Tidak tersedia"` bila tidak terdefinisi), ringkasan perbandingan per target, dan grafik interaktif *Actual vs Predicted* serta *Residual Error*.
+- **Menu 10 (`ui/export_report_view.py` & `dataset/user_dataset_pipeline.py`) — Pusat Ekspor Sesi Pengguna:**
+  - Menambahkan **Tab 1 (`Ekspor Hasil Sesi Pengguna`)** untuk mengunduh **Laporan Ringkasan Sesi (`.md`)**, **Workbook Excel Multi-Sheet (`.xlsx`)** (`Metadata_Sesi`, `Laporan_Pembersihan`, `Evaluasi_RF_XGB`, `Prediksi_Test_Set`, `Hasil_Dual_Inference`), serta berkas `.csv` terpisah (laporan pembersihan, evaluasi, prediksi, baris karantina). Mendukung ekspor bersih baik dengan maupun tanpa model terlatih.
+- **Konsistensi Metadata Versi & Jumlah Pengujian (`ui/components.py`, `ui/export_report_view.py`, `app.py`):**
+  - Menghapus label statis `"117 / 117 Tests"` dan `"v1.6.0"` serta menggantinya dengan konstanta terpusat (`APP_VERSION = "v1.6.4"`, `CORE_ENGINE_VERSION = "v1.6.4"`, `VERIFIED_TEST_COUNT = 226`).
+  - Memperbaiki CSS `.traffic-kpi-value` agar angka desimal tidak terpecah canggung pada resolusi desktop.
+- **Automated Cross-Menu Integration Tests (`tests/test_cross_menu_integration.py`):**
+  - Menambahkan 18 pengujian integrasi lintas menu (total **226 passed, 0 failed, 0 skipped**) yang memverifikasi seluruh alur Menu 2 → 9 → 5 → 10, isolasi dua sesi pengguna, reset parsial, perbaikan spinner, ekspor dengan/tanpa model, dan 0 mutasi pada `saved_models/`.
+
+---
+
 ## [1.6.3] - 2026-12-01 (Siklus 2: User Dataset Training, Evaluation & Dual Inference)
 
 ### Ditambahkan (Added)

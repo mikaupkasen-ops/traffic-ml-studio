@@ -11,6 +11,7 @@ Zero cross-user leakage:
 """
 
 from dataclasses import dataclass, field
+import io
 import time
 from typing import Any, Dict, List, Optional
 import uuid
@@ -33,6 +34,10 @@ from dataset.user_prediction_engine import (
     UserPredictionEngine,
 )
 from prediction.prediction_engine import TrafficPredictionEngine
+from preprocessing.preprocessing import (
+    DatasetCleaningReport,
+    clean_dataset_with_report,
+)
 
 
 @dataclass
@@ -60,13 +65,16 @@ class ScenarioAnalysisResult:
 
 @dataclass
 class UserSessionWorkspace:
-    """Strictly isolated per-user workspace for uploaded datasets, session models, and history."""
+    """Strictly isolated per-user workspace for uploaded datasets, mapping, session models, and history."""
 
     session_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     active_dataset_name: Optional[str] = None
+    active_source_label: str = "Unggahan Pengguna"
     active_raw_df: Optional[pd.DataFrame] = None
     active_mapped_df: Optional[pd.DataFrame] = None
+    manual_mapping: Dict[str, str] = field(default_factory=dict)
     active_analysis: Optional[ScenarioAnalysisResult] = None
+    cleaning_preview_report: Optional[DatasetCleaningReport] = None
     training_result: Optional[UserTrainingResult] = None
     inference_result: Optional[DualInferenceResult] = None
     history: List[Dict[str, Any]] = field(default_factory=list)
@@ -74,9 +82,12 @@ class UserSessionWorkspace:
     def clear(self) -> None:
         """Reset all mutable session state for this user only."""
         self.active_dataset_name = None
+        self.active_source_label = "Unggahan Pengguna"
         self.active_raw_df = None
         self.active_mapped_df = None
+        self.manual_mapping.clear()
         self.active_analysis = None
+        self.cleaning_preview_report = None
         self.training_result = None
         self.inference_result = None
         self.history.clear()
@@ -178,13 +189,44 @@ class UserDatasetPipeline:
         df: pd.DataFrame,
         dataset_name: str,
         manual_mapping: Optional[Dict[str, str]] = None,
+        source_label: str = "Unggahan Pengguna",
     ) -> ScenarioAnalysisResult:
-        """Analyze dataset and bind it strictly to the caller's UserSessionWorkspace."""
-        analysis = self.inspect_dataset(df, dataset_name=dataset_name, manual_mapping=manual_mapping)
+        """Analyze dataset and bind it strictly to the caller's UserSessionWorkspace without mutating raw data."""
+        effective_manual = dict(manual_mapping) if manual_mapping is not None else {}
+        analysis = self.inspect_dataset(df, dataset_name=dataset_name, manual_mapping=effective_manual or None)
+        mapped_df = apply_mapping(df, analysis.mapping) if analysis.mapping else df.copy()
+
+        # Generate non-destructive cleaning preview report for transparent review in Menu 2 & Menu 10
+        _, preview_report = clean_dataset_with_report(
+            mapped_df,
+            feature_cols=analysis.available_features if analysis.available_features else None,
+            target_cols=analysis.available_targets,
+            missing_strategy="drop",
+            drop_duplicates=True,
+            quarantine_invalid_rows=True,
+            check_ds_consistency=False,
+        )
+
+        # Clear stale inference_result only when active dataset or mapping changes;
+        # preserve workspace.training_result so a user can train on a labeled dataset
+        # (Scenario A) and then upload a new unlabeled dataset for Dual Inference
+        # using their session-trained models (cleared explicitly via workspace.clear()).
+        dataset_changed = (
+            workspace.active_dataset_name != dataset_name
+            or workspace.manual_mapping != effective_manual
+            or workspace.active_raw_df is None
+            or workspace.active_raw_df.shape != df.shape
+            or list(workspace.active_raw_df.columns) != list(df.columns)
+        )
         workspace.active_dataset_name = dataset_name
+        workspace.active_source_label = source_label
         workspace.active_raw_df = df.copy()
-        workspace.active_mapped_df = apply_mapping(df, analysis.mapping) if analysis.mapping else df.copy()
+        workspace.active_mapped_df = mapped_df
+        workspace.manual_mapping = effective_manual
         workspace.active_analysis = analysis
+        workspace.cleaning_preview_report = preview_report
+        if dataset_changed:
+            workspace.inference_result = None
         return analysis
 
     def run_scenario_a_training(
@@ -292,23 +334,53 @@ class UserDatasetPipeline:
 
     def build_session_report_markdown(self, workspace: UserSessionWorkspace) -> str:
         """Build a clean, scientifically honest Markdown summary report for the active user session."""
+        export_ts = time.strftime("%Y-%m-%d %H:%M:%S")
         lines = [
             f"# Laporan Analisis Dataset Pengguna — Traffic ML Studio (Sesi `{workspace.session_id}`)",
-            f"- **Dataset:** `{workspace.active_dataset_name or '-'}`",
-            f"- **Waktu Ekspor:** {time.strftime('%Y-%m-%d %H:%M:%S')}",
+            f"- **Identitas Sumber Dataset:** `{workspace.active_dataset_name or '-'}` ({workspace.active_source_label})",
+            f"- **Waktu Ekspor Laporan:** {export_ts}",
+            f"- **Status Skenario:** `{workspace.active_analysis.scenario if workspace.active_analysis else 'BELUM ADA DATASET'}`",
+            "",
+            "> **Catatan Integritas Ilmiah:** Laporan ini merangkum analisis dalam memori sesi pengguna aktif. "
+            "Model bawaan aplikasi dilatih menggunakan data sintetis (Webster & Akcelik, `dummy_traffic.csv`) dan "
+            "tidak diklaim sebagai model tervalidasi empiris lapangan tanpa uji validasi lapangan.",
             "",
         ]
+
+        # 1. Laporan Pembersihan Dataset (selalu tersedia bila dataset sudah diunggah)
+        active_clean = (
+            workspace.training_result.cleaning_report
+            if workspace.training_result is not None
+            else (
+                workspace.inference_result.cleaning_report
+                if workspace.inference_result is not None
+                else workspace.cleaning_preview_report
+            )
+        )
+        if active_clean is not None:
+            lines.extend([
+                "## 1. Laporan Pembersihan & Audit Kualitas Dataset",
+                f"- **Baris Awal:** {active_clean.initial_rows}",
+                f"- **Duplikat Dihapus:** {active_clean.duplicate_rows_removed}",
+                f"- **Sel Numerik Dinormalisasi (Teks/Desimal Koma):** {active_clean.coerced_numeric_cells}",
+                f"- **Nilai Hilang Sebelum Pembersihan:** {active_clean.missing_values_before}",
+                f"- **Baris Dibuang karena Missing:** {active_clean.rows_dropped_missing}",
+                f"- **Nilai Diimputasi:** {active_clean.values_imputed}",
+                f"- **Baris Anomali Dikarantina:** {active_clean.invalid_rows_quarantined}",
+                f"- **Baris Valid Akhir:** {active_clean.final_rows}",
+                f"- **Fitur Prediktor Terpilih ({len(active_clean.selected_features)}):** `{', '.join(active_clean.selected_features) or '-'}`",
+                f"- **Kolom Metadata Dipisahkan:** `{', '.join(active_clean.metadata_columns_excluded) if active_clean.metadata_columns_excluded else 'Tidak ada'}`",
+                "",
+            ])
+
+        # 2. Laporan Training & Evaluasi Skenario A
         if workspace.training_result is not None:
             tr = workspace.training_result
-            cr = tr.cleaning_report
             lines.extend([
-                "## 1. Skenario A — Training & Evaluasi Random Forest vs XGBoost",
-                f"- **Split:** `{tr.split_mode}` (Train = {tr.n_train}, Test = {tr.n_test}, test_size = {tr.test_size:.0%})",
-                f"- **Audit Baris:** Awal={cr.initial_rows} | Duplikat={cr.duplicate_rows_removed} | "
-                f"Missing Dibuang={cr.rows_dropped_missing} | Imputasi={cr.values_imputed} | "
-                f"Anomali Dikarantina={cr.invalid_rows_quarantined} | Akhir={cr.final_rows}",
-                f"- **Fitur Prediktor ({len(tr.feature_names)}):** `{', '.join(tr.feature_names)}`",
-                f"- **Kolom Metadata Dipisahkan:** `{', '.join(cr.metadata_columns_excluded) if cr.metadata_columns_excluded else 'Tidak ada'}`",
+                "## 2. Skenario A — Training & Evaluasi Random Forest vs XGBoost (Dataset Pengguna)",
+                f"- **Waktu Training:** {tr.trained_at}",
+                f"- **Strategi Split:** `{tr.split_mode}` (Train = {tr.n_train} sampel, Test = {tr.n_test} sampel, test_size = {tr.test_size:.0%})",
+                f"- **Target Dievaluasi:** `{', '.join(tr.target_names)}` (RF & XGBoost dievaluasi pada test set yang identik)",
                 "",
                 "| Model | Target | MAE | MSE | RMSE | R² | CV RMSE (Mean) |",
                 "|---|---|---:|---:|---:|---:|---:|",
@@ -320,13 +392,18 @@ class UserDatasetPipeline:
                     f"| {r['Model']} | {r['Target']} | {r['MAE']:.4f} | {r['MSE']:.4f} | {r['RMSE']:.4f} | {r2_s} | {cv_s} |"
                 )
             lines.append("")
+            for tgt, summ in tr.target_summaries.items():
+                lines.append(f"- **Ringkasan Target `{tgt}`:** {summ['explanation']}")
+            lines.append("")
 
+        # 3. Laporan Dual Inference Skenario B
         if workspace.inference_result is not None:
             ir = workspace.inference_result
             lines.extend([
-                "## 2. Skenario B — Dual Inference (Random Forest vs XGBoost)",
+                "## 3. Skenario B — Dual Inference (Random Forest vs XGBoost)",
+                f"- **Waktu Inferensi:** {ir.executed_at}",
                 f"- **Sumber Model:** `{ir.model_source}`",
-                f"- **Baris Diprediksi:** {len(ir.results_df)} (Out-of-Domain: {ir.out_of_domain_count})",
+                f"- **Jumlah Baris Diprediksi:** {len(ir.results_df)} | **Out-of-Domain:** {ir.out_of_domain_count} baris",
                 "",
                 "| Target | Mean RF | Mean XGBoost | Mean Abs Diff | Max Abs Diff |",
                 "|---|---:|---:|---:|---:|",
@@ -340,4 +417,45 @@ class UserDatasetPipeline:
                 lines.append(f"> ⚠️ {w}")
             lines.append("")
 
+        if workspace.training_result is None and workspace.inference_result is None:
+            lines.append("_Belum ada proses training maupun dual inference yang dijalankan pada sesi ini._\n")
+
         return "\n".join(lines)
+
+    def build_session_export_excel_bytes(self, workspace: UserSessionWorkspace) -> bytes:
+        """Export available user session tables (cleaning, evaluation, dual inference, metadata) into an in-memory XLSX."""
+        buf = io.BytesIO()
+        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+            meta_rows = [
+                {"Parameter": "Session_ID", "Value": workspace.session_id},
+                {"Parameter": "Dataset_Name", "Value": workspace.active_dataset_name or "-"},
+                {"Parameter": "Dataset_Source", "Value": workspace.active_source_label},
+                {"Parameter": "Scenario", "Value": workspace.active_analysis.scenario if workspace.active_analysis else "-"},
+                {"Parameter": "Export_Timestamp", "Value": time.strftime("%Y-%m-%d %H:%M:%S")},
+                {"Parameter": "Has_Trained_Models", "Value": str(workspace.training_result is not None)},
+                {"Parameter": "Has_Dual_Inference", "Value": str(workspace.inference_result is not None)},
+            ]
+            pd.DataFrame(meta_rows).to_excel(writer, sheet_name="Metadata_Sesi", index=False)
+
+            active_clean = (
+                workspace.training_result.cleaning_report
+                if workspace.training_result is not None
+                else (
+                    workspace.inference_result.cleaning_report
+                    if workspace.inference_result is not None
+                    else workspace.cleaning_preview_report
+                )
+            )
+            if active_clean is not None:
+                clean_dict = active_clean.to_dict()
+                clean_rows = [{"Metrik": k, "Nilai": str(v)} for k, v in clean_dict.items()]
+                pd.DataFrame(clean_rows).to_excel(writer, sheet_name="Laporan_Pembersihan", index=False)
+
+            if workspace.training_result is not None:
+                workspace.training_result.evaluation_df.to_excel(writer, sheet_name="Evaluasi_RF_XGB", index=False)
+                workspace.training_result.test_predictions_df.to_excel(writer, sheet_name="Prediksi_Test_Set", index=False)
+
+            if workspace.inference_result is not None:
+                workspace.inference_result.results_df.to_excel(writer, sheet_name="Hasil_Dual_Inference", index=False)
+
+        return buf.getvalue()

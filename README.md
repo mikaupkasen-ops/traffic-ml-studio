@@ -72,15 +72,15 @@ traffic-ml-studio/
 ## 4. Fitur Utama (11 Menu Dashboard)
 
 1. **Gambaran Umum (*Overview*):** Ringkasan metodologi, inventaris dataset, dan katalog model terlatih.
-2. **Penjelajah Kumpulan Data (*Dataset Explorer*):** Inspeksi kualitas data, *missing values*, statistik deskriptif, histogram Plotly, dan pemeriksaan kompatibilitas skema untuk dataset bawaan maupun unggahan pengguna.
+2. **Penjelajah Kumpulan Data (*Dataset Explorer*):** Unggah dataset sekali (CSV koma/titik koma & Excel XLSX), inspeksi kualitas data, *missing values*, statistik deskriptif, histogram Plotly, **pemetaan kolom manual & konfirmasi ambiguitas**, pratinjau laporan pembersihan (`DatasetCleaningReport`), deteksi Skenario A/B/C, serta penyimpanan ke `UserSessionWorkspace` sesi aktif.
 3. **Prediksi Lalu Lintas (*Traffic Prediction*):** Inferensi tunggal *Traffic Delay* dan *Queue Length* dengan preset kondisi simpang dan validasi neraca waktu siklus $C = g + r + L$.
 4. **Perbandingan Model (*Model Comparison*):** Prediksi serentak *head-to-head* Random Forest vs XGBoost beserta analisis deviasi.
-5. **Evaluasi Model (*Model Evaluation*):** Tabel metrik uji 300 sampel, 5-Fold CV, grafik *Actual vs Predicted*, dan analisis residual ($e_i = y_i - \hat{y}_i$).
+5. **Evaluasi Model (*Model Evaluation*):** Terpisah tegas menjadi dua tab — **Evaluasi Model Bawaan (Sintetis 300 sampel & 5-Fold CV)** dan **Evaluasi Dataset Pengguna (Sesi Aktif)** dengan metrik `MAE`, `MSE`, `RMSE`, `R²` (`"Tidak tersedia"` bila tidak terdefinisi), grafik *Actual vs Predicted*, dan analisis residual ($e_i = y_i - \hat{y}_i$).
 6. **Penyetelan Hyperparameter (*Hyperparameter Tuning*):** Eksplorasi hasil tuning baseline vs optimized tanpa retraining ulang.
 7. **Optimasi Waktu Sinyal (*Signal Optimization*):** Inspeksi arsip optimasi dan simulasi interaktif alokasi waktu hijau multi-fase.
 8. **Garis Depan Pareto (*Pareto Front*):** Kurva trade-off interaktif antara tundaan simpang dan panjang antrean agregat.
-9. **Prediksi Batch & Riwayat (*Batch Prediction*):** Unggah berkas CSV/Excel untuk inferensi massal dalam memori sesi, filter hasil, unduh hasil CSV, serta riwayat sesi aktif.
-10. **Laporan Ekspor & Artefak (*Export Report*):** Pusat pengunduhan laporan formal Markdown dan artefak metrik CSV.
+9. **Prediksi Batch & Riwayat (*Batch Prediction*):** Membaca otomatis dataset dari Menu 2 (tanpa unggah ulang) untuk menjalankan **Skenario A** (Training & Evaluasi RF vs XGBoost in-memory anti-leakage), **Skenario B** (Dual Inference RF vs XGBoost berdampingan memakai model bawaan atau model sesi terlatih), dan **Skenario C** (panduan perbaikan skema) beserta riwayat sesi terisolasi.
+10. **Laporan Ekspor & Artefak (*Export Report*):** Pusat pengunduhan **Hasil Sesi Pengguna** (Laporan Markdown `.md`, Workbook Excel multi-sheet `.xlsx`, dan CSV terpisah) yang terpisah jelas dari dokumen laporan & artefak penelitian sintetis bawaan.
 11. **Simulasi Lalu Lintas SUMO (*Traffic Simulation*):** Mikrosimulasi pergerakan kendaraan 4-pendekat berbasis mesin kinematik internal dengan visualisasi **3D Three.js** (orbit 360°, preset kamera) dan **2D Plotly**.
 
 ---
@@ -126,18 +126,32 @@ pytest
 
 ---
 
-## 6. Cara Mengunggah Dataset & Format yang Didukung
+## 6. Alur Dataset Pengguna (Menu 2 → 9 → 5 → 10) & Format yang Didukung
 
-Pengguna dapat mengunggah dataset secara mandiri melalui:
-- **Menu 2 (Dataset Explorer):** Untuk inspeksi struktur, audit kualitas, distribusi fitur, dan cek kompatibilitas skema.
-- **Menu 9 (Prediksi Batch & Riwayat):** Untuk menjalankan inferensi massal `Delay` dan `Queue_Length` serta mengunduh hasil prediksi `.csv`.
+Pengguna (termasuk dosen pembimbing atau peneliti dengan dataset survei sendiri) cukup **mengunggah dataset satu kali di Menu 2**, lalu seluruh hasil tersinkronisasi otomatis dalam memori sesi browser (`UserSessionWorkspace`) yang terisolasi antar-pengguna:
+
+1. **Menu 2 — Unggah, Audit Kualitas & Pemetaan Kolom Manual:**
+   - Unggah berkas `.csv` (termasuk format ekspor Excel regional Indonesia berpemisah `;` dan desimal `,`) atau `.xlsx`/`.xls`.
+   - Tinjau pratinjau data mentah, statistik, laporan pembersihan (`DatasetCleaningReport`), serta status **Skenario A / B / C**.
+   - Jika nama kolom berbeda atau terdapat **kolom ambigu**, gunakan formulir **Pemetaan Kolom Manual** lalu klik **Terapkan Pemetaan & Simpan ke Workspace Sesi** (sistem tidak memilih kolom ambigu secara diam-diam).
+2. **Menu 9 — Skenario A (Training RF vs XGBoost) & Skenario B (Dual Inference):**
+   - Dataset dari Menu 2 langsung terbaca otomatis tanpa unggah ulang.
+   - **Skenario A (Dataset Berlabel — memiliki `Delay` dan/atau `Queue_Length`):** Melatih Random Forest dan XGBoost secara terpisah per target di memori sesi dengan split anti-leakage (80:20 acak atau kronologis) dan evaluasi pada *test set* identik.
+   - **Skenario B (Dataset Tanpa Target):** Menjalankan **Dual Inference** Random Forest vs XGBoost berdampingan (dapat memilih model terlatih sesi Anda atau model bawaan sintetis) lengkap dengan deteksi *Out-of-Domain* dan tanpa menampilkan akurasi palsu.
+   - **Skenario C (Skema Tidak Kompatibel):** Menghentikan proses secara aman dengan daftar kolom hilang/ambigu dan langkah perbaikan (tidak mengisi fitur hilang dengan angka sembarang).
+3. **Menu 5 — Evaluasi Model (Terpisah Sintetis vs Pengguna):**
+   - **Tab Model Bawaan (Sintetis):** Menampilkan evaluasi resmi 300 sampel sintetis & 5-Fold CV.
+   - **Tab Dataset Pengguna (Sesi Aktif):** Menampilkan metrik `MAE`, `MSE`, `RMSE`, `R²` (ditampilkan `"Tidak tersedia"` apabila varians target nol atau sampel uji terlalu kecil), ringkasan komparatif per target, serta grafik *Actual vs Predicted* dan *Residual*.
+4. **Menu 10 — Ekspor Laporan Sesi (CSV, Markdown & Excel):**
+   - Unduh paket laporan **Markdown (`.md`)**, **Workbook Excel multi-sheet (`.xlsx`)** (`Metadata_Sesi`, `Laporan_Pembersihan`, `Evaluasi_RF_XGB`, `Prediksi_Test_Set`, `Hasil_Dual_Inference`), serta berkas **CSV** terpisah sesuai ketersediaan — baik setelah training maupun sebelum training.
 
 ### Format Berkas yang Didukung (Sesuai Validasi Kode Aktual)
 - **Ekstensi:** `.csv`, `.xlsx`, `.xls`
+- **Delimiter & Desimal CSV:** Deteksi otomatis pemisah `,`, `;`, dan `\t` serta normalisasi angka berdesimal koma (format Excel Indonesia)
 - **Encoding CSV:** Deteksi bertingkat otomatis `utf-8`, `utf-8-sig`, `latin1`, `cp1252`
 - **Batas Ukuran Berkas:** Maksimal **10 MB** per berkas di validasi aplikasi (`maxUploadSize = 20 MB` pada server Streamlit)
 - **Batas Baris Sesi:** Maksimal **50.000 baris** per unggahan untuk menjaga stabilitas memori server
-- **Isolasi & Privasi Multiuser:** Seluruh berkas unggahan diproses **secara in-memory di dalam sesi masing-masing pengguna** (`st.session_state`), tidak disimpan permanen ke disk server, tidak dieksekusi sebagai kode, dan tidak dapat dilihat oleh pengguna lain.
+- **Isolasi & Privasi Multiuser:** Seluruh berkas unggahan, pemetaan, dan model terlatih sesi diproses **100% in-memory di dalam sesi masing-masing pengguna** (`st.session_state`), tidak pernah disimpan ke `saved_models/` atau disk server, tidak dieksekusi sebagai kode, dan tidak dapat dilihat oleh pengguna lain.
 
 ### Skema Kolom yang Divalidasi
 
