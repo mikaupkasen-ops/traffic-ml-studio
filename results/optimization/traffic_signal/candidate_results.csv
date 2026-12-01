@@ -1,0 +1,13 @@
+Phase_Greens,Intersection_Delay,Intersection_Queue,Composite_Score,Is_Pareto_Optimal,Any_Oversaturated,Any_Extrapolated
+44.0s/40.0s,30.68,279.12,0.0068,True,False,False
+49.0s/35.0s,33.14,286.5,0.0275,False,False,False
+39.0s/45.0s,37.35,272.06,0.0368,True,False,False
+34.0s/50.0s,49.57,352.78,0.1823,False,True,False
+54.0s/30.0s,50.1,347.48,0.1801,False,True,False
+59.0s/25.0s,84.56,549.92,0.5661,False,True,False
+29.0s/55.0s,84.87,636.69,0.6517,False,True,False
+64.0s/20.0s,113.41,594.68,0.7687,False,True,True
+69.0s/15.0s,116.89,499.13,0.6956,False,True,True
+24.0s/60.0s,130.18,685.8,0.9494,False,True,True
+19.0s/65.0s,135.77,611.64,0.9086,False,True,True
+14.0s/70.0s,139.34,504.1,0.8243,False,True,True

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<additional>
+    <tlLogic id="J0" type="static" programID="0" offset="0">
+        <phase duration="44.0" state="GGGGGGGGrrrrrrrr" />
+        <phase duration="3.0" state="yyyyyyyyrrrrrrrr" />
+        <phase duration="40.0" state="rrrrrrrrGGGGGGGG" />
+        <phase duration="3.0" state="rrrrrrrryyyyyyyy" />
+    </tlLogic>
+</additional>

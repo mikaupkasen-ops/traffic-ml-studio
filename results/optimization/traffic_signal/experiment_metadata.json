@@ -1,0 +1,51 @@
+{
+  "timestamp": "2026-12-01 20:04:35",
+  "model_used": "xgboost",
+  "objective_selected": "Weighted Objective (w_delay=0.60, w_queue=0.40)",
+  "num_phases": 2,
+  "cycle_time": 90.0,
+  "lost_time_total": 6.0,
+  "search_method": "grid",
+  "candidates_evaluated": 12,
+  "pareto_front_count": 2,
+  "total_elapsed_s": 1.14,
+  "engineering_assumptions": {
+    "capacity_formula": "C_new = S * (g_new / C) = C_base * (g_new / g_base)",
+    "saturation_flow_assumed_constant": true,
+    "saturation_flow_rationale": "Arus jenuh (S) diasumsikan konstan untuk variasi waktu hijau operasional karena geometri pendekat dan komposisi kendaraan diasumsikan tidak berubah.",
+    "effective_lanes_constant": true,
+    "green_time_definition": "Effective green time (g) dalam detik.",
+    "cycle_balance_equation": "Cycle_Time = Sum(Green_Phase_i) + Total_Lost_Time",
+    "unit_consistency": {
+      "Traffic_Volume": "smp/jam (pcu/h)",
+      "Capacity": "smp/jam (pcu/h)",
+      "Degree_of_Saturation": "rasio tanpa satuan (Q/c)",
+      "Timing": "detik (seconds)",
+      "Delay": "detik/smp (seconds/pcu)",
+      "Queue_Length": "meter (m) per pendekat"
+    },
+    "min_green_basis": "Default min_green (12.0s) merupakan konfigurasi default operasional yang dapat disesuaikan berdasarkan karakteristik fase dan hasil analisis teknis simpang. Bukan batas keselamatan universal.",
+    "max_green_basis": "Default max_green (70.0s) merupakan batas atas default operasional untuk membatasi penumpukan antrean pada fase konflik. Bukan batas keselamatan universal."
+  },
+  "baseline_performance": {
+    "greens": [
+      42.0,
+      42.0
+    ],
+    "delay": 31.58,
+    "queue": 286.69
+  },
+  "optimal_performance": {
+    "greens": [
+      44.0,
+      40.0
+    ],
+    "delay": 30.68,
+    "queue": 279.12,
+    "delay_delta": 0.9,
+    "delay_pct": 2.85,
+    "queue_delta": 7.57,
+    "queue_pct": 2.64
+  },
+  "software_version": "v1.4.0"
+}

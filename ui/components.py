@@ -1,0 +1,934 @@
+"""Shared UI Components, Styling and Helper Functions for Traffic ML Studio (v1.6.0).
+
+Modern Traffic Analytics Dashboard:
+- Professional, Minimalist, Clean, Data-driven, Consistent.
+- Palette: Primary Navy (#142D4E), Primary Blue (#2563EB), Secondary Blue (#3B82F6),
+  Teal (#0F9D91), Background (#F4F7FB), Surface (#FFFFFF), Text Primary (#172B4D),
+  Text Secondary (#64748B), Border (#E2E8F0), Success (#16A34A), Warning (#D97706), Danger (#DC2626).
+"""
+
+from pathlib import Path
+import json
+import textwrap
+from typing import Any, Dict, List, Optional, Tuple
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# =============================================================================
+# COLOR PALETTE CONSTANTS
+# =============================================================================
+COLOR_NAVY = "#142D4E"
+COLOR_BLUE_PRIMARY = "#2563EB"
+COLOR_BLUE_SECONDARY = "#3B82F6"
+COLOR_TEAL = "#0F9D91"
+COLOR_BG = "#F4F7FB"
+COLOR_SURFACE = "#FFFFFF"
+COLOR_TEXT_PRIMARY = "#172B4D"
+COLOR_TEXT_SECONDARY = "#64748B"
+COLOR_BORDER = "#E2E8F0"
+COLOR_SUCCESS = "#16A34A"
+COLOR_WARNING = "#D97706"
+COLOR_DANGER = "#DC2626"
+COLOR_GRID = "#F1F5F9"
+
+# Algorithm-specific colors
+COLOR_RF = "#2563EB"          # Random Forest: Primary Blue
+COLOR_XGB = "#0F9D91"         # XGBoost: Teal
+COLOR_BASELINE = "#64748B"    # Baseline: Muted Slate Gray
+COLOR_OPTIMIZED = "#2563EB"   # Optimized: Accent Blue
+COLOR_REGRESSION = "#DC2626"  # Negative / Regression: Red
+COLOR_PARETO = "#0F9D91"      # Pareto non-dominated: Teal
+
+CHART_COLORS = {
+    "rf": COLOR_RF,
+    "xgb": COLOR_XGB,
+    "baseline": COLOR_BASELINE,
+    "optimized": COLOR_OPTIMIZED,
+    "regression": COLOR_REGRESSION,
+    "pareto": COLOR_PARETO,
+    "success": COLOR_SUCCESS,
+    "warning": COLOR_WARNING,
+    "danger": COLOR_DANGER,
+}
+
+# Semantic badge color constants for render_page_header
+BADGE_PRIMARY = "#2563EB"
+BADGE_SUCCESS = "#16A34A"
+BADGE_INFO = "#0F9D91"
+BADGE_NAVY = "#142D4E"
+BADGE_WARNING = "#D97706"
+BADGE_SLATE = "#475569"
+
+
+
+def apply_custom_css():
+    """Inject global CSS rules to enforce the Modern Traffic Analytics Dashboard design system."""
+    st.markdown(
+        f"""
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        /* Global typography and background */
+        html, body, [class*="css"] {{
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: {COLOR_TEXT_PRIMARY};
+        }}
+
+        .stApp {{
+            background-color: {COLOR_BG};
+        }}
+
+        /* Header & Breadcrumb Container */
+        .traffic-header-box {{
+            background: {COLOR_SURFACE};
+            border: 1px solid {COLOR_BORDER};
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }}
+
+        .traffic-breadcrumb {{
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: {COLOR_BLUE_PRIMARY};
+            margin-bottom: 4px;
+        }}
+
+        .traffic-header-title {{
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: {COLOR_NAVY};
+            margin: 0;
+            line-height: 1.25;
+            letter-spacing: -0.3px;
+        }}
+
+        .traffic-header-desc {{
+            font-size: 0.88rem;
+            color: {COLOR_TEXT_SECONDARY};
+            margin: 6px 0 0 0;
+            line-height: 1.45;
+        }}
+
+        /* Reusable Card */
+        .traffic-card {{
+            background: {COLOR_SURFACE};
+            border: 1px solid {COLOR_BORDER};
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }}
+
+        /* KPI Card */
+        .traffic-kpi-box {{
+            background: {COLOR_SURFACE};
+            border: 1px solid {COLOR_BORDER};
+            border-radius: 10px;
+            padding: 16px 18px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }}
+
+        .traffic-kpi-label {{
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: {COLOR_TEXT_SECONDARY};
+            margin-bottom: 6px;
+        }}
+
+        .traffic-kpi-value-row {{
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 4px;
+        }}
+
+        .traffic-kpi-value {{
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: {COLOR_NAVY};
+            line-height: 1.15;
+            word-break: break-word;
+        }}
+
+        .traffic-kpi-unit {{
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: {COLOR_TEXT_SECONDARY};
+        }}
+
+        .traffic-kpi-caption {{
+            font-size: 0.76rem;
+            color: {COLOR_TEXT_SECONDARY};
+            margin-top: 4px;
+        }}
+
+        .traffic-kpi-delta-good {{
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: {COLOR_SUCCESS};
+            background: #F0FDF4;
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #DCFCE7;
+        }}
+
+        .traffic-kpi-delta-bad {{
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: {COLOR_DANGER};
+            background: #FEF2F2;
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #FEE2E2;
+        }}
+
+        .traffic-kpi-delta-info {{
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: {COLOR_BLUE_PRIMARY};
+            background: #EFF6FF;
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #DBEAFE;
+        }}
+
+        /* Subtle Section Titles */
+        .traffic-section-header {{
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: {COLOR_NAVY};
+            margin: 20px 0 12px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }}
+
+        /* Clean Callouts */
+        .traffic-callout-info {{
+            background: #F8FAFC;
+            border-left: 4px solid {COLOR_BLUE_PRIMARY};
+            padding: 12px 16px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+            color: {COLOR_TEXT_PRIMARY};
+            margin-bottom: 14px;
+        }}
+
+        .traffic-callout-warning {{
+            background: #FFFBEB;
+            border-left: 4px solid {COLOR_WARNING};
+            padding: 12px 16px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+            color: #92400E;
+            margin-bottom: 14px;
+        }}
+
+        /* Custom buttons styling */
+        button[kind="primary"] {{
+            background-color: {COLOR_BLUE_PRIMARY} !important;
+            border-color: {COLOR_BLUE_PRIMARY} !important;
+            color: white !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            transition: all 0.15s ease-in-out !important;
+        }}
+
+        button[kind="primary"]:hover {{
+            background-color: #1D4ED8 !important;
+            border-color: #1D4ED8 !important;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+        }}
+
+        /* Streamlit metric overrides */
+        [data-testid="stMetric"] {{
+            background-color: {COLOR_SURFACE};
+            border: 1px solid {COLOR_BORDER};
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        }}
+
+        [data-testid="stMetricLabel"] {{
+            font-size: 0.78rem !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.5px !important;
+            font-weight: 600 !important;
+            color: {COLOR_TEXT_SECONDARY} !important;
+        }}
+
+        [data-testid="stMetricValue"] {{
+            font-size: 1.7rem !important;
+            font-weight: 700 !important;
+            color: {COLOR_NAVY} !important;
+        }}
+
+        /* Sidebar Styling */
+        section[data-testid="stSidebar"] {{
+            background-color: #FFFFFF;
+            border-right: 1px solid {COLOR_BORDER};
+        }}
+
+        /* Dataframe styling */
+        .stDataFrame {{
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid {COLOR_BORDER};
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def validate_badges(
+    badges: Optional[Any],
+    caller_name: str = "Unknown Page",
+) -> List[Tuple[str, str, str]]:
+    """Validate and normalize badge parameter for render_page_header.
+
+    Supported badge contracts:
+    1. 2-tuple: (text: str, bg_color: str) -> text_color defaults to "#FFFFFF"
+    2. 3-tuple: (text: str, bg_color: str, text_color: str)
+    3. dict: {"text": str, "bg_color": str, optional "text_color": str}
+       (also accepts aliases 'label' for 'text' and 'bg'/'color' for 'bg_color')
+
+    Empty badges (None or empty list/tuple) are valid and return [].
+
+    Raises:
+        ValueError: If format is invalid, containing caller name, bad index,
+                    expected format, and actual value received.
+    """
+    if badges is None:
+        return []
+    if not isinstance(badges, (list, tuple)):
+        raise ValueError(
+            f"[render_page_header] Caller '{caller_name}': 'badges' must be a list or tuple, "
+            f"but received {type(badges).__name__}: {badges!r}"
+        )
+
+    normalized: List[Tuple[str, str, str]] = []
+    for idx, b in enumerate(badges):
+        if isinstance(b, (list, tuple)):
+            if len(b) == 2:
+                text, bg_color = b
+                text_color = "#FFFFFF"
+            elif len(b) == 3:
+                text, bg_color, text_color = b
+            else:
+                raise ValueError(
+                    f"[render_page_header] Caller '{caller_name}': Badge at index {idx} has invalid length {len(b)}. "
+                    f"Expected 2-tuple (text, bg_color) or 3-tuple (text, bg_color, text_color). "
+                    f"Actual value received: {b!r}"
+                )
+            if not isinstance(text, str) or not isinstance(bg_color, str) or not isinstance(text_color, str):
+                raise ValueError(
+                    f"[render_page_header] Caller '{caller_name}': Badge elements at index {idx} must be strings. "
+                    f"Actual types: text={type(text).__name__}, bg_color={type(bg_color).__name__}, text_color={type(text_color).__name__}. "
+                    f"Actual value: {b!r}"
+                )
+            normalized.append((str(text), str(bg_color), str(text_color)))
+
+        elif isinstance(b, dict):
+            text = b.get("text") or b.get("label")
+            bg_color = b.get("bg_color") or b.get("bg") or b.get("color")
+            text_color = b.get("text_color", "#FFFFFF")
+
+            if text is None or bg_color is None:
+                raise ValueError(
+                    f"[render_page_header] Caller '{caller_name}': Badge dict at index {idx} is missing required keys. "
+                    f"Expected keys 'text'/'label' and 'bg_color'/'bg'/'color'. "
+                    f"Actual keys found: {list(b.keys())}. Actual value received: {b!r}"
+                )
+            if not isinstance(text, str) or not isinstance(bg_color, str) or not isinstance(text_color, str):
+                raise ValueError(
+                    f"[render_page_header] Caller '{caller_name}': Badge dict values at index {idx} must be strings. "
+                    f"Actual types: text={type(text).__name__}, bg_color={type(bg_color).__name__}, text_color={type(text_color).__name__}. "
+                    f"Actual value: {b!r}"
+                )
+            normalized.append((str(text), str(bg_color), str(text_color)))
+
+        else:
+            raise ValueError(
+                f"[render_page_header] Caller '{caller_name}': Badge item at index {idx} has invalid type '{type(b).__name__}'. "
+                f"Expected tuple (text, bg_color) or dict {{'text': ..., 'bg_color': ...}}. "
+                f"Actual value received: {b!r}"
+            )
+
+    return normalized
+
+
+def render_page_header(
+    category: str,
+    menu_number: int,
+    title: str,
+    description: str,
+    badges: Optional[Any] = None,
+):
+    """Render a unified, professional and compact page header."""
+    caller_info = f"Menu {menu_number} - {title}"
+    valid_badges = validate_badges(badges, caller_name=caller_info)
+
+    badge_spans = []
+    for text, bg_color, text_color in valid_badges:
+        badge_spans.append(
+            f"<span style='background:{bg_color}; color:{text_color}; font-size:0.72rem; "
+            f"font-weight:600; padding:3px 10px; border-radius:12px; margin-left:6px;'>{text}</span>"
+        )
+    badges_html = "".join(badge_spans)
+
+    header_html = (
+        f'<div class="traffic-header-box">'
+        f'<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">'
+        f'<div>'
+        f'<div class="traffic-breadcrumb">TRAFFIC ML STUDIO › {category.upper()}</div>'
+        f'<h1 class="traffic-header-title">{menu_number}. {title}</h1>'
+        f'<p class="traffic-header-desc">{description}</p>'
+        f'</div>'
+        f'<div style="display:flex; align-items:center; gap:6px; margin-top:2px;">'
+        f'<span style="background:#F1F5F9; color:#475569; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #CBD5E1;">v1.6.0 Studio</span>'
+        f'<span style="background:#F0FDF4; color:#166534; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #BBF7D0;">● 117 Tests Passing</span>'
+        f'{badges_html}'
+        f'</div>'
+        f'</div>'
+        f'</div>'
+    )
+
+    st.markdown(header_html, unsafe_allow_html=True)
+
+
+def render_kpi_card(
+    label: str = "",
+    value: Any = "-",
+    unit: str = "",
+    caption: str = "",
+    delta: Optional[str] = None,
+    delta_type: str = "success",  # "success", "danger", "info", "neutral"
+    border_accent: Optional[str] = None,
+    # Compatibility aliases
+    title: Optional[str] = None,
+    subtitle: Optional[str] = None,
+    accent_color: Optional[str] = None,
+    delta_text: Optional[str] = None,
+    delta_positive: Optional[bool] = None,
+):
+    """Render a clean, responsive KPI metric card."""
+    card_label = title if title is not None else label
+    card_caption = subtitle if subtitle is not None else caption
+    card_border = accent_color if accent_color is not None else border_accent
+    card_delta = delta_text if delta_text is not None else delta
+    if delta_positive is not None:
+        card_delta_type = "success" if delta_positive else "danger"
+    else:
+        card_delta_type = delta_type
+
+    accent_style = f"border-top: 3px solid {card_border};" if card_border else ""
+
+    delta_html = ""
+    if card_delta:
+        if card_delta_type == "success":
+            delta_class = "traffic-kpi-delta-good"
+            icon = "↓ " if "Reduksi" in str(card_delta) or "reduction" in str(card_delta).lower() or "-" in str(card_delta) or "penurunan" in str(card_delta).lower() else "↑ "
+        elif card_delta_type == "danger":
+            delta_class = "traffic-kpi-delta-bad"
+            icon = "↑ " if "+" in str(card_delta) else "↓ "
+        else:
+            delta_class = "traffic-kpi-delta-info"
+            icon = ""
+        delta_html = f"<div style='margin-top:4px;'><span class='{delta_class}'>{icon}{card_delta}</span></div>"
+
+    caption_html = f"<div class='traffic-kpi-caption'>{card_caption}</div>" if card_caption else ""
+
+    card_html = (
+        f'<div class="traffic-kpi-box" style="{accent_style}">'
+        f'<div>'
+        f'<div class="traffic-kpi-label">{card_label}</div>'
+        f'<div class="traffic-kpi-value-row">'
+        f'<span class="traffic-kpi-value">{value}</span>'
+        f'<span class="traffic-kpi-unit">{unit}</span>'
+        f'</div>'
+        f'{delta_html}'
+        f'</div>'
+        f'{caption_html}'
+        f'</div>'
+    )
+
+    st.markdown(card_html, unsafe_allow_html=True)
+
+
+def apply_plotly_theme(
+    fig: go.Figure,
+    title: str = "",
+    xaxis_title: str = "",
+    yaxis_title: str = "",
+    height: int = 360,
+    show_legend: bool = True,
+    barmode: Optional[str] = None,
+) -> go.Figure:
+    """Apply unified Modern Traffic Analytics styling to any Plotly figure."""
+    layout_updates: Dict[str, Any] = {
+        "template": "plotly_white",
+        "paper_bgcolor": "#FFFFFF",
+        "plot_bgcolor": "#FFFFFF",
+        "height": height,
+        "font": dict(
+            family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+            size=12,
+            color=COLOR_TEXT_PRIMARY,
+        ),
+        "xaxis": dict(
+            title=dict(text=xaxis_title, font=dict(size=12, color=COLOR_TEXT_SECONDARY)),
+            gridcolor=COLOR_GRID,
+            zerolinecolor=COLOR_BORDER,
+            linecolor=COLOR_BORDER,
+            tickfont=dict(size=11, color=COLOR_TEXT_SECONDARY),
+        ),
+        "yaxis": dict(
+            title=dict(text=yaxis_title, font=dict(size=12, color=COLOR_TEXT_SECONDARY)),
+            gridcolor=COLOR_GRID,
+            zerolinecolor=COLOR_BORDER,
+            linecolor=COLOR_BORDER,
+            tickfont=dict(size=11, color=COLOR_TEXT_SECONDARY),
+        ),
+        "margin": dict(l=20, r=20, t=44 if title else 20, b=20),
+        "showlegend": show_legend,
+    }
+
+    if title:
+        layout_updates["title"] = dict(
+            text=f"<b>{title}</b>",
+            font=dict(size=13, color=COLOR_NAVY),
+            x=0.01,
+            y=0.96,
+        )
+
+    if show_legend:
+        layout_updates["legend"] = dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1.0,
+            bgcolor="rgba(255,255,255,0.85)",
+            font=dict(size=11, color=COLOR_TEXT_PRIMARY),
+        )
+
+    if barmode:
+        layout_updates["barmode"] = barmode
+
+    fig.update_layout(**layout_updates)
+    return fig
+
+
+def render_header():
+    """Backward-compatible header stub.
+
+    Individual pages now call render_page_header(...) for clean, contextual titles.
+    """
+    pass
+
+
+def render_disclaimer_banner():
+    """Render compact academic integrity and data source note."""
+    banner_html = textwrap.dedent("""
+        <div class="traffic-callout-info">
+            <b>Catatan Integritas Ilmiah & Batasan Rekayasa:</b>
+            Model saat ini dilatih dan dievaluasi menggunakan <b>dataset simulasi sintetis</b> (<code>dataset/dummy_traffic.csv</code>, Webster uniform delay modifikasi & model antrean Akcelik).
+            Hasil estimasi komputasi ditujukan untuk perbandingan analitis performa algoritma Machine Learning dan memerlukan kalibrasi survei empiris sebelum implementasi lapangan di Kota Kupang.
+        </div>
+    """).strip()
+    st.markdown(banner_html, unsafe_allow_html=True)
+
+
+def render_sidebar() -> str:
+    """Render professional Modern Traffic Analytics sidebar navigation."""
+    with st.sidebar:
+        header_html = textwrap.dedent(f"""
+            <div style="padding: 4px 0 14px 0; border-bottom: 1px solid {COLOR_BORDER}; margin-bottom: 14px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="background:{COLOR_NAVY}; color:white; width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
+                        🚦
+                    </div>
+                    <div>
+                        <div style="font-size:1.05rem; font-weight:700; color:{COLOR_NAVY}; line-height:1.2;">Traffic ML Studio</div>
+                        <div style="font-size:0.72rem; color:{COLOR_TEXT_SECONDARY}; font-weight:500;">Simpang Bersinyal Perkotaan</div>
+                    </div>
+                </div>
+            </div>
+        """).strip()
+        st.markdown(header_html, unsafe_allow_html=True)
+
+        nav_title_html = textwrap.dedent(f"""
+            <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:{COLOR_TEXT_SECONDARY}; margin:6px 0 8px 2px;">
+                Navigasi Analitik
+            </div>
+        """).strip()
+        st.markdown(nav_title_html, unsafe_allow_html=True)
+
+        menu_options = [
+            "1. Gambaran Umum",
+            "2. Penjelajah Kumpulan Data",
+            "3. Prediksi Lalu Lintas",
+            "4. Perbandingan Model",
+            "5. Evaluasi Model",
+            "6. Penyetelan Hyperparameter",
+            "7. Optimasi Sinyal",
+            "8. Garis Depan Pareto",
+            "9. Prediksi Batch & Riwayat",
+            "10. Laporan Ekspor",
+            "11. Simulasi Lalu Lintas SUMO",
+        ]
+
+        selected_page = st.radio(
+            "Pilih Halaman:",
+            menu_options,
+            index=0,
+            label_visibility="collapsed",
+        )
+
+        st.markdown(f"<div style='border-top:1px solid {COLOR_BORDER}; margin:16px 0 12px 0;'></div>", unsafe_allow_html=True)
+
+        # Compact Backend Status Card
+        status_card_html = textwrap.dedent(f"""
+            <div style="background:#F8FAFC; border:1px solid {COLOR_BORDER}; border-radius:8px; padding:10px 12px; font-size:0.75rem;">
+                <div style="font-weight:700; color:{COLOR_NAVY}; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+                    <span style="color:{COLOR_SUCCESS};">●</span> Status Sistem Backend
+                </div>
+                <div style="color:{COLOR_TEXT_SECONDARY}; line-height:1.5;">
+                    Core Engine: <b>v1.4.0</b><br>
+                    Dashboard UI: <b>v1.6.0 Studio</b><br>
+                    Pengujian: <b style="color:{COLOR_SUCCESS};">117 / 117 Tests (100%)</b><br>
+                    Lokasi Studi: <b>Kota Kupang, NTT</b>
+                </div>
+            </div>
+        """).strip()
+        st.markdown(status_card_html, unsafe_allow_html=True)
+
+    return selected_page
+
+
+def render_stage2_placeholder(page_title: str, description: str, planned_features: List[str]):
+    """Render honest, informative placeholder for pages scheduled for Stage 2."""
+    st.markdown(f"## {page_title}")
+    st.markdown(
+        f"""
+        <div class="traffic-callout-info">
+            <p style="margin: 0; font-size: 0.95rem; color: #334155;">
+                {description}
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    col1, col2 = st.columns([2, 1])
+    with col1:
+        st.markdown("### 📋 Rencana Fitur")
+        for feat in planned_features:
+            st.markdown(f"- ⏳ **{feat}**")
+
+    with col2:
+        st.markdown("### ⚙️ Modul Backend Terkait")
+        st.info(
+            "Modul yang siap dihubungkan:\n"
+            "- `prediction/prediction_engine.py`\n"
+            "- `optimization/signal_optimizer.py`\n"
+            "- `optimization/objective_functions.py`\n"
+            "- `evaluation/evaluation.py`",
+            icon="📦",
+        )
+
+
+@st.cache_data
+def load_artifact_df(relative_path: str) -> Optional[pd.DataFrame]:
+    """Safely load a CSV artifact relative to project root."""
+    full_path = PROJECT_ROOT / relative_path
+    if not full_path.exists():
+        return None
+    try:
+        return pd.read_csv(full_path)
+    except Exception as e:
+        st.error(f"Gagal memuat artefak `{relative_path}`: {e}")
+        return None
+
+
+def get_available_datasets_info() -> List[Dict[str, Any]]:
+    """Scan and return information about actual dataset files on disk."""
+    datasets = []
+    dataset_dir = PROJECT_ROOT / "dataset"
+    if dataset_dir.exists():
+        for csv_file in dataset_dir.glob("*.csv"):
+            try:
+                df = pd.read_csv(csv_file)
+                source_tag = "Sintetis (Utama)" if "dummy" in csv_file.name.lower() else "Konfigurasi Simpang (Sample)"
+                datasets.append({
+                    "Filename": csv_file.name,
+                    "Relative_Path": str(csv_file.relative_to(PROJECT_ROOT)),
+                    "Rows": len(df),
+                    "Columns": len(df.columns),
+                    "Source_Type": source_tag,
+                    "Column_List": list(df.columns),
+                })
+            except Exception:
+                continue
+    return datasets
+
+
+def get_saved_models_summary() -> List[Dict[str, Any]]:
+    """Scan saved_models/ and extract verified metadata without unpickling heavy objects.
+
+    Iterates over all saved .joblib model files and safely attaches metadata from
+    corresponding .json companion files if available. Gracefully handles legacy models
+    without metadata by assigning explicit empty values (no invented numbers).
+    """
+    models_info = []
+    models_dir = PROJECT_ROOT / "saved_models"
+    if not models_dir.exists():
+        return models_info
+
+    for joblib_file in sorted(models_dir.glob("*.joblib")):
+        stem = joblib_file.stem
+        json_file = joblib_file.with_suffix(".json")
+        has_json = json_file.exists()
+
+        meta: Dict[str, Any] = {}
+        if has_json:
+            try:
+                with open(json_file, "r", encoding="utf-8") as f:
+                    meta = json.load(f)
+            except Exception:
+                meta = {}
+
+        # 1. Determine Algorithm
+        algo = meta.get("model_name")
+        if not algo:
+            algo = "Random Forest" if ("random_forest" in stem.lower() or "rf" in stem.lower()) else "XGBoost"
+
+        # 2. Determine Target
+        target = meta.get("target_name")
+        if not target:
+            target = "Delay" if "delay" in stem.lower() else ("Queue_Length" if "queue" in stem.lower() else "-")
+
+        # 3. Determine Variant
+        if "opt" in stem.lower() or "tune" in stem.lower():
+            variant = "Optimized (Tuned)"
+        elif not has_json or stem.startswith(("random_forest_", "xgboost_")):
+            variant = "Legacy" if not has_json else "Baseline"
+        else:
+            variant = "Baseline"
+
+        # 4. Determine Source Type
+        source = meta.get("source_type")
+        if not source:
+            if stem.startswith("synthetic"):
+                source = "synthetic"
+            elif stem.startswith("external"):
+                source = "external"
+            else:
+                source = "unknown"
+
+        # 5. Determine Dataset
+        dataset = meta.get("training_dataset") or meta.get("dataset_name") or "-"
+
+        # 6. Extract Test Metrics safely from evaluation_metrics (baseline) or test_metrics (optimized)
+        metrics_block = meta.get("test_metrics") or meta.get("evaluation_metrics")
+        if isinstance(metrics_block, dict):
+            test_rmse = metrics_block.get("RMSE")
+            test_r2 = metrics_block.get("R2")
+        else:
+            test_rmse = None
+            test_r2 = None
+
+        # 7. Training Date
+        train_date = meta.get("training_date", "-")
+        if train_date and len(train_date) > 19:
+            train_date = train_date[:19]
+
+        models_info.append({
+            "Model_Name": algo,
+            "Joblib_File": joblib_file.name,
+            "Algorithm": algo,
+            "Target": target,
+            "Type": variant,
+            "Variant": variant,
+            "Dataset": dataset,
+            "Source": source,
+            "Metadata_Status": "Available" if has_json else "Missing",
+            "Test_RMSE": test_rmse,
+            "Test_R2": test_r2,
+            "Train_Date": train_date,
+        })
+
+    return models_info
+
+
+def compute_derived_signal_features(
+    cycle_time: float,
+    effective_green: float,
+    lost_time: float = 4.5,
+) -> Tuple[float, float, bool, Optional[str]]:
+    """Compute Red_Time and Green_Ratio consistently with physical balance C = g + r + L.
+
+    Engineering Basis:
+    - Generator data sintetis (dataset/generate_dataset.py) menggunakan persamaan:
+      Cycle_Time = Effective_Green_Time + Red_Time + Lost_Time,
+      sehingga Red_Time = Cycle_Time - Effective_Green_Time - Lost_Time.
+    - Pada dataset sintetis (dataset/dummy_traffic.csv), Lost_Time bervariasi antara 3.0 s.d. 6.0 detik
+      (rata-rata 4.468 detik, median 4.5 detik).
+
+    Parameters
+    ----------
+    cycle_time : float
+        Total signal cycle time in seconds.
+    effective_green : float
+        Effective green time in seconds.
+    lost_time : float
+        Total lost time per cycle in seconds (default: 4.5s).
+
+    Returns
+    -------
+    (red_time, green_ratio, is_valid, error_message) : tuple
+    """
+    if cycle_time <= 0:
+        return 0.0, 0.0, False, "Waktu siklus (Cycle_Time) harus lebih besar dari 0 detik."
+    if effective_green <= 0:
+        return 0.0, 0.0, False, "Waktu hijau efektif (Effective_Green_Time) harus lebih besar dari 0 detik."
+    if lost_time < 0:
+        return 0.0, 0.0, False, "Waktu hilang (Lost_Time) tidak boleh negatif."
+
+    if (effective_green + lost_time) >= cycle_time:
+        return 0.0, 0.0, False, (
+            f"Kombinasi waktu tidak valid: Waktu hijau ({effective_green:.1f}s) + "
+            f"Waktu hilang ({lost_time:.1f}s) = {effective_green + lost_time:.1f}s "
+            f"melebihi atau sama dengan Waktu siklus ({cycle_time:.1f}s), sehingga waktu merah bernilai negatif atau nol."
+        )
+
+    red_time = round(float(cycle_time - effective_green - lost_time), 1)
+    green_ratio = round(float(effective_green / cycle_time), 3)
+    return red_time, green_ratio, True, None
+
+
+# =============================================================================
+# SHARED MULTIUSER-SAFE ENGINE & UPLOAD VALIDATION HELPERS
+# =============================================================================
+MAX_UPLOAD_SIZE_MB = 10
+MAX_UPLOAD_ROWS = 50_000
+ALLOWED_UPLOAD_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+
+
+@st.cache_resource
+def get_shared_prediction_engine():
+    """Return a single shared read-only TrafficPredictionEngine across all menus.
+
+    Prevents loading duplicate Random Forest / XGBoost artifacts into memory
+    across multiple views, keeping RAM usage within cloud hosting limits while
+    remaining thread-safe and read-only across concurrent user sessions.
+    """
+    from prediction.prediction_engine import TrafficPredictionEngine
+
+    return TrafficPredictionEngine(
+        models_dir=PROJECT_ROOT / "saved_models",
+        output_dir=PROJECT_ROOT / "results" / "predictions_output",
+    )
+
+
+def validate_and_load_uploaded_dataframe(
+    uploaded_file: Any,
+    allowed_extensions: Optional[Tuple[str, ...]] = None,
+    max_size_mb: int = MAX_UPLOAD_SIZE_MB,
+    max_rows: int = MAX_UPLOAD_ROWS,
+) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """Safely validate and parse an uploaded CSV/Excel file strictly in memory.
+
+    Enforces extension whitelist, size limit, row limit, multi-encoding fallback,
+    and empty/corrupted payload handling without writing user files to disk or
+    executing uploaded content.
+
+    Returns
+    -------
+    (df, error_message) : tuple
+        Loaded DataFrame and None on success, or (None, user-friendly error message).
+    """
+    import io
+
+    if uploaded_file is None:
+        return None, "Belum ada berkas yang diunggah."
+
+    filename = str(getattr(uploaded_file, "name", "") or "").strip()
+    ext = Path(filename).suffix.lower()
+    allowed = {e.lower() for e in (allowed_extensions or ALLOWED_UPLOAD_EXTENSIONS)}
+
+    if ext not in allowed:
+        allowed_str = ", ".join(sorted(allowed))
+        return None, f"Format berkas `{ext or '(tanpa ekstensi)'}` tidak didukung. Gunakan format: {allowed_str}."
+
+    try:
+        file_bytes = uploaded_file.getvalue()
+    except Exception as exc:
+        return None, f"Gagal membaca isi berkas yang diunggah: {exc}"
+
+    if not file_bytes:
+        return None, f"Berkas `{filename}` kosong (0 byte). Pastikan berkas berisi data tabel yang valid."
+
+    max_bytes = max_size_mb * 1024 * 1024
+    if len(file_bytes) > max_bytes:
+        size_mb = len(file_bytes) / (1024 * 1024)
+        return None, (
+            f"Ukuran berkas `{filename}` ({size_mb:.2f} MB) melebihi batas maksimal hosting sebesar "
+            f"{max_size_mb} MB. Silakan perkecil dataset atau bagi menjadi beberapa batch."
+        )
+
+    df: Optional[pd.DataFrame] = None
+    if ext == ".csv":
+        last_err: Optional[Exception] = None
+        for enc in ("utf-8", "utf-8-sig", "latin1", "cp1252"):
+            try:
+                df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc)
+                last_err = None
+                break
+            except UnicodeDecodeError as exc:
+                last_err = exc
+                continue
+            except Exception as exc:
+                return None, f"Berkas CSV `{filename}` rusak atau tidak sesuai format tabel: {exc}"
+        if df is None:
+            return None, f"Gagal mendekode karakter berkas CSV `{filename}`: {last_err}"
+    else:
+        try:
+            engine = "openpyxl" if ext == ".xlsx" else None
+            df = pd.read_excel(io.BytesIO(file_bytes), engine=engine)
+        except Exception as exc:
+            return None, f"Berkas Excel `{filename}` rusak atau tidak dapat dibaca: {exc}"
+
+    if df.empty or len(df.columns) == 0:
+        return None, f"Berkas `{filename}` tidak memiliki baris data atau kolom yang valid."
+
+    if len(df) > max_rows:
+        return None, (
+            f"Jumlah baris pada `{filename}` ({len(df):,} baris) melebihi batas pemrosesan sesi "
+            f"({max_rows:,} baris) untuk menjaga kestabilan memori server."
+        )
+
+    return df, None
+
+

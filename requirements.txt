@@ -1,0 +1,23 @@
+# Traffic ML Studio — Verified Production & Testing Dependencies
+# Python compatibility: 3.10.x (tested on Python 3.10.0)
+
+# Web Dashboard & Interactive Visualization
+streamlit>=1.40.0,<2.0.0
+plotly>=5.18.0,<8.0.0
+matplotlib>=3.8.0,<4.0.0
+seaborn>=0.13.0,<1.0.0
+
+# Data Processing & Scientific Computing
+numpy>=2.0.0,<3.0.0
+pandas>=2.2.0,<3.0.0
+scipy>=1.14.0,<2.0.0
+openpyxl>=3.1.0,<4.0.0
+
+# Machine Learning & Model Persistence
+# Pinned to exact serialization versions of saved_models/*.joblib for Linux hosting compatibility
+scikit-learn==1.7.2
+xgboost==3.2.0
+joblib>=1.4.0,<2.0.0
+
+# Automated Testing
+pytest>=8.0.0,<9.0.0

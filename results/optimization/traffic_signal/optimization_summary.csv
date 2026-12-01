@@ -1,0 +1,3 @@
+Condition,Phase_Greens,Intersection_Delay_s,Intersection_Queue_m,Delay_Reduction,Queue_Reduction,Has_Oversaturation,Has_Extrapolation
+Baseline Timing Plan,42.0s/42.0s,31.58,286.69,0.0s (0.0%),0.0m (0.0%),False,False
+"Best Candidate under Weighted Objective (w_delay=0.60, w_queue=0.40)",44.0s/40.0s,30.68,279.12,+0.90s (+2.85%),+7.57m (+2.64%),False,False

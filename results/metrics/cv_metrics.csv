@@ -1,0 +1,5 @@
+Model,Target,CV_RMSE_Mean,CV_RMSE_Std,CV_R2_Mean,CV_R2_Std
+Random Forest,Delay,4.8893,0.7406,0.9916,0.0021
+XGBoost,Delay,6.0347,0.8081,0.9871,0.0032
+Random Forest,Queue Length,37.8143,8.1115,0.9772,0.0081
+XGBoost,Queue Length,42.2914,9.9636,0.9709,0.012

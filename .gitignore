@@ -2,11 +2,33 @@
 __pycache__/
 *.py[cod]
 *.pyo
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
 
 # Virtual environment
 venv/
 .venv/
 env/
+ENV/
 
 # Environment variables and secrets
 .env
@@ -16,6 +38,7 @@ env/
 secrets.toml
 *.pem
 *.key
+*.p12
 
 # Local data and user uploads
 uploads/
@@ -25,10 +48,52 @@ data/private/
 *.sqlite
 *.sqlite3
 
-# Temporary files
+# Ephemeral runtime outputs & local test/dev artifacts
+logs/
 *.log
+scratch/
+.pytest_cache/
+.cache/
+results/predictions_output/*.csv
+results/simulation/
+results/synthetic/
+
+# Excluded non-active models (Legacy v1.1.0 duplicates & pytest external artifacts — preserved locally)
+saved_models/random_forest_delay.joblib
+saved_models/random_forest_queue.joblib
+saved_models/xgboost_delay.joblib
+saved_models/xgboost_queue.joblib
+saved_models/external_*.joblib
+saved_models/external_*.json
+
+# Excluded internal/historical audit & development reports (preserved locally)
+AUDIT_CORRECTIVE_v1.4.0.md
+AUDIT_MENYELURUH_DASHBOARD_v1.5.0_STAGE2.md
+AUDIT_TECHNICAL_REPORT.md
+FINAL_DOCUMENTATION_AUDIT_v1.4.0.md
+FINAL_FEATURE_AND_DELAY_AUDIT_v1.7.0.md
+FIX_REPORT_v1.5.0_STAGE2_FIX_A.md
+FIX_REPORT_v1.5.0_STAGE2_FIX_B.md
+FIX_REPORT_v1.5.0_STAGE2_FIX_C.md
+NEW_DATASET_PROCESSING_ARCHITECTURE_AUDIT_v1.8.0.md
+PROJECT_STATUS.md
+SUMO_SIMULATION_IMPLEMENTATION_REPORT_v1.7.0.md
+SUMO_SIMULATION_METRIC_RECONCILIATION_v1.7.0.md
+SUMO_SIMULATION_VALIDATION_AUDIT_v1.7.0.md
+TRAFFIC_3D_FINAL_ROAD_GEOMETRY_IMPLEMENTATION_REPORT_v1.8.0.md
+TRAFFIC_3D_FINAL_ROAD_GEOMETRY_REPORT_v1.8.0.md
+TRAFFIC_3D_FINAL_STOPLINE_BUMPER_AUDIT_v1.8.0.md
+TRAFFIC_3D_GEOMETRY_FIX_REPORT_v1.8.0.md
+TRAFFIC_3D_GEOMETRY_VALIDATION_v1.8.0.md
+TRAFFIC_3D_STAGE1_IMPLEMENTATION_REPORT.md
+TRAFFIC_3D_VISUAL_OFFSET_FIX_REPORT_v1.8.0.md
+UI_RENDERING_FIX_REPORT_v1.6.1.md
+UI_UX_REDESIGN_REPORT_v1.6.0.md
+
+# OS temporary files
 .DS_Store
 Thumbs.db
+Desktop.ini
 
 # Jupyter
 .ipynb_checkpoints/
@@ -36,3 +101,5 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo

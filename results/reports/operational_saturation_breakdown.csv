@@ -1,0 +1,4 @@
+Operational_Condition,Actual_Delay,Predicted_Delay_RF,Predicted_Delay_XGB,Actual_Queue_Length,Predicted_Queue_RF,Predicted_Queue_XGB
+Near Capacity (0.85 <= DS <= 1.00),42.61,43.53,44.23,102.1,99.47,108.21
+Oversaturated (DS > 1.00),137.42,136.67,135.15,417.86,427.46,421.14
+Undersaturated (DS < 0.85),25.87,26.05,26.22,47.34,47.76,48.19

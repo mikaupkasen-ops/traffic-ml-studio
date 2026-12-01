@@ -1,0 +1,61 @@
+{
+  "model_name": "XGBoost",
+  "target_name": "Delay",
+  "software_version": "v1.3.0",
+  "training_date": "2026-12-01 20:05:55",
+  "feature_names": [
+    "Traffic_Volume",
+    "Capacity",
+    "Degree_of_Saturation",
+    "Cycle_Time",
+    "Effective_Green_Time",
+    "Red_Time",
+    "Green_Ratio",
+    "Approach_Lanes"
+  ],
+  "model_parameters": {
+    "n_estimators": 200,
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "random_state": 42,
+    "objective": "reg:squarederror",
+    "n_jobs": -1
+  },
+  "is_fitted": true,
+  "preprocessing_configuration": {
+    "feature_names": [
+      "Traffic_Volume",
+      "Capacity",
+      "Degree_of_Saturation",
+      "Cycle_Time",
+      "Effective_Green_Time",
+      "Red_Time",
+      "Green_Ratio",
+      "Approach_Lanes"
+    ],
+    "config": {
+      "validation_rules": "Strict traffic physical bounds",
+      "scaling": "None (Tree-based invariance)",
+      "allow_nan": false,
+      "allow_inf": false
+    }
+  },
+  "training_dataset": "dummy_traffic.csv",
+  "source_type": "synthetic",
+  "evaluation_metrics": {
+    "Model": "XGBoost",
+    "Target": "Delay",
+    "MAE": 3.6979,
+    "MSE": 29.4048,
+    "RMSE": 5.4226,
+    "R2": 0.9891,
+    "Training_Time_s": 0.334,
+    "CV_RMSE_Mean": 6.0347,
+    "CV_RMSE_Std": 0.8081,
+    "CV_R2_Mean": 0.9871,
+    "CV_R2_Std": 0.0032,
+    "Model_File": "saved_models\\synthetic_xgboost_delay.joblib"
+  }
+}

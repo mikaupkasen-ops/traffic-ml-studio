@@ -1,0 +1,129 @@
+{
+  "model_name": "XGBoost",
+  "target_name": "Delay",
+  "software_version": "v1.4.0",
+  "training_date": "2026-11-24 07:23:45",
+  "feature_names": [
+    "Traffic_Volume",
+    "Capacity",
+    "Degree_of_Saturation",
+    "Cycle_Time",
+    "Effective_Green_Time",
+    "Red_Time",
+    "Green_Ratio",
+    "Approach_Lanes"
+  ],
+  "model_parameters": {
+    "n_estimators": 200,
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "random_state": 42,
+    "objective": "reg:squarederror",
+    "n_jobs": -1
+  },
+  "is_fitted": true,
+  "preprocessing_configuration": {
+    "feature_names": [
+      "Traffic_Volume",
+      "Capacity",
+      "Degree_of_Saturation",
+      "Cycle_Time",
+      "Effective_Green_Time",
+      "Red_Time",
+      "Green_Ratio",
+      "Approach_Lanes"
+    ],
+    "config": {
+      "validation_rules": "Strict traffic physical bounds",
+      "scaling": "None (Tree-based invariance)",
+      "allow_nan": false,
+      "allow_inf": false
+    }
+  },
+  "source_type": "synthetic",
+  "dataset_name": "dummy_traffic.csv",
+  "search_method": "randomized",
+  "search_space": {
+    "n_estimators": [
+      100,
+      200,
+      300,
+      500
+    ],
+    "max_depth": [
+      3,
+      4,
+      5,
+      6,
+      8
+    ],
+    "learning_rate": [
+      0.01,
+      0.03,
+      0.05,
+      0.1
+    ],
+    "subsample": [
+      0.7,
+      0.8,
+      0.9,
+      1.0
+    ],
+    "colsample_bytree": [
+      0.7,
+      0.8,
+      0.9,
+      1.0
+    ],
+    "min_child_weight": [
+      1,
+      3,
+      5
+    ],
+    "reg_alpha": [
+      0.0,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "reg_lambda": [
+      1.0,
+      2.0,
+      5.0,
+      10.0
+    ]
+  },
+  "best_parameters": {
+    "subsample": 0.9,
+    "reg_lambda": 2.0,
+    "reg_alpha": 0.1,
+    "n_estimators": 200,
+    "min_child_weight": 3,
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "colsample_bytree": 1.0
+  },
+  "best_cv_score_rmse": 4.1664,
+  "cv_metrics": {
+    "CV_RMSE_Mean": 4.1664,
+    "CV_RMSE_Std": 0.6026,
+    "CV_R2_Mean": 0.9939,
+    "CV_R2_Std": 0.0014
+  },
+  "test_metrics": {
+    "MAE": 2.6282,
+    "MSE": 11.5839,
+    "RMSE": 3.4035,
+    "R2": 0.9957
+  },
+  "baseline_metrics": {
+    "MAE": 2.7824,
+    "MSE": 13.0575,
+    "RMSE": 3.6135,
+    "R2": 0.9952
+  },
+  "optimization_duration_s": 22.87,
+  "random_state": 42
+}

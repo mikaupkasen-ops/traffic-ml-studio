@@ -1,0 +1,5 @@
+Model,Target,MAE,MSE,RMSE,R2,Training_Time_s
+Random Forest,Delay,3.0219,18.2956,4.2773,0.9932,0.275
+XGBoost,Delay,3.6979,29.4048,5.4226,0.9891,0.13
+Random Forest,Queue Length,12.8072,824.7885,28.7191,0.9822,0.272
+XGBoost,Queue Length,12.6466,771.6308,27.7782,0.9834,0.115

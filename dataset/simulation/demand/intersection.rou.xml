@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<routes>
+    <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="5.0" minGap="2.5" maxSpeed="13.89" color="0.15,0.39,0.92" />
+    <route id="route_E_in_N_out" edges="E_in N_out" />
+    <route id="route_E_in_W_out" edges="E_in W_out" />
+    <route id="route_N_in_E_out" edges="N_in E_out" />
+    <route id="route_N_in_S_out" edges="N_in S_out" />
+    <route id="route_N_in_W_out" edges="N_in W_out" />
+    <route id="route_S_in_N_out" edges="S_in N_out" />
+    <route id="route_S_in_W_out" edges="S_in W_out" />
+    <route id="route_W_in_E_out" edges="W_in E_out" />
+    <vehicle id="veh_E_19" type="car" route="route_E_in_W_out" depart="1.07" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_S_11" type="car" route="route_S_in_W_out" depart="1.95" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_0" type="car" route="route_N_in_W_out" depart="2.12" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_W_27" type="car" route="route_W_in_E_out" depart="2.17" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_1" type="car" route="route_N_in_S_out" depart="3.34" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_S_12" type="car" route="route_S_in_N_out" depart="3.85" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_E_20" type="car" route="route_E_in_W_out" depart="4.05" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_S_13" type="car" route="route_S_in_N_out" depart="7.30" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_N_2" type="car" route="route_N_in_E_out" depart="7.62" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_3" type="car" route="route_N_in_S_out" depart="8.82" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_E_21" type="car" route="route_E_in_W_out" depart="9.59" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_N_4" type="car" route="route_N_in_S_out" depart="10.02" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_E_22" type="car" route="route_E_in_N_out" depart="10.84" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_S_14" type="car" route="route_S_in_N_out" depart="11.63" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_W_28" type="car" route="route_W_in_E_out" depart="12.44" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_E_23" type="car" route="route_E_in_W_out" depart="12.66" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_N_5" type="car" route="route_N_in_S_out" depart="13.14" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_6" type="car" route="route_N_in_S_out" depart="14.34" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_S_15" type="car" route="route_S_in_W_out" depart="19.36" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_7" type="car" route="route_N_in_S_out" depart="19.73" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_S_16" type="car" route="route_S_in_N_out" depart="21.27" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_8" type="car" route="route_N_in_S_out" depart="21.30" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_S_17" type="car" route="route_S_in_N_out" depart="22.47" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_N_9" type="car" route="route_N_in_S_out" depart="22.50" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_E_24" type="car" route="route_E_in_W_out" depart="24.38" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_E_25" type="car" route="route_E_in_W_out" depart="25.58" departLane="1" departSpeed="10.0" />
+    <vehicle id="veh_E_26" type="car" route="route_E_in_N_out" depart="26.78" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_S_18" type="car" route="route_S_in_N_out" depart="27.31" departLane="0" departSpeed="10.0" />
+    <vehicle id="veh_N_10" type="car" route="route_N_in_S_out" depart="29.63" departLane="0" departSpeed="10.0" />
+</routes>

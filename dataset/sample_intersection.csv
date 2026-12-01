@@ -1,0 +1,5 @@
+approach_id,phase_id,Traffic_Volume,Capacity,Degree_of_Saturation,Cycle_Time,Effective_Green_Time,Red_Time,Green_Ratio,Approach_Lanes
+Northbound,1,950.0,1100.0,0.864,90.0,42.0,42.0,0.467,2
+Southbound,1,900.0,1100.0,0.818,90.0,42.0,42.0,0.467,2
+Eastbound,2,750.0,1050.0,0.714,90.0,42.0,42.0,0.467,2
+Westbound,2,800.0,1050.0,0.762,90.0,42.0,42.0,0.467,2

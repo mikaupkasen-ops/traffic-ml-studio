@@ -1,0 +1,59 @@
+{
+  "model_name": "Random Forest",
+  "target_name": "Queue_Length",
+  "software_version": "v1.3.0",
+  "training_date": "2026-12-01 20:05:55",
+  "feature_names": [
+    "Traffic_Volume",
+    "Capacity",
+    "Degree_of_Saturation",
+    "Cycle_Time",
+    "Effective_Green_Time",
+    "Red_Time",
+    "Green_Ratio",
+    "Approach_Lanes"
+  ],
+  "model_parameters": {
+    "n_estimators": 200,
+    "max_depth": null,
+    "min_samples_split": 2,
+    "min_samples_leaf": 1,
+    "random_state": 42,
+    "n_jobs": -1
+  },
+  "is_fitted": true,
+  "preprocessing_configuration": {
+    "feature_names": [
+      "Traffic_Volume",
+      "Capacity",
+      "Degree_of_Saturation",
+      "Cycle_Time",
+      "Effective_Green_Time",
+      "Red_Time",
+      "Green_Ratio",
+      "Approach_Lanes"
+    ],
+    "config": {
+      "validation_rules": "Strict traffic physical bounds",
+      "scaling": "None (Tree-based invariance)",
+      "allow_nan": false,
+      "allow_inf": false
+    }
+  },
+  "training_dataset": "dummy_traffic.csv",
+  "source_type": "synthetic",
+  "evaluation_metrics": {
+    "Model": "Random Forest",
+    "Target": "Queue_Length",
+    "MAE": 12.8072,
+    "MSE": 824.7885,
+    "RMSE": 28.7191,
+    "R2": 0.9822,
+    "Training_Time_s": 0.629,
+    "CV_RMSE_Mean": 37.8143,
+    "CV_RMSE_Std": 8.1115,
+    "CV_R2_Mean": 0.9772,
+    "CV_R2_Std": 0.0081,
+    "Model_File": "saved_models\\synthetic_random_forest_queue_length.joblib"
+  }
+}
