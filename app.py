@@ -23,7 +23,7 @@ from ui.simulation_view import render_simulation_page
 
 # Page configuration
 st.set_page_config(
-    page_title="Traffic ML Studio • Modern Traffic Analytics",
+    page_title="Traffic ML Studio v1.6.4 • Modern Traffic Analytics",
     page_icon="🚦",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -38,7 +38,7 @@ def main():
     # Render sidebar and get user's selected menu
     selected_page = render_sidebar()
 
-    # Robust routing across all 10 interactive menus
+    # Robust routing across all 11 interactive menus (v1.6.4)
     if selected_page.startswith("1.") or "Gambaran Umum" in selected_page or "Overview" in selected_page:
         render_overview_page()
 
