@@ -153,7 +153,9 @@ class UserModelTrainer:
             splitter = KFold(n_splits=n_splits, shuffle=True, random_state=self.random_state)
 
         try:
-            neg_mse = cross_val_score(estimator, X_train, y_train, cv=splitter, scoring="neg_mean_squared_error")
+            neg_mse = cross_val_score(
+                estimator, X_train, y_train, cv=splitter, scoring="neg_mean_squared_error", n_jobs=1
+            )
             rmse_scores = np.sqrt(-neg_mse)
             if not np.isfinite(rmse_scores).all():
                 return None, None
@@ -284,11 +286,13 @@ class UserModelTrainer:
                 imputer_stats=imputer_stats,
             )
 
-            # 1. Train Random Forest (separate per target)
+            # 1. Train Random Forest (separate per target; n_jobs=1 avoids OpenMP/loky
+            # thread-pool thrashing on 1-vCPU Linux cloud containers while keeping identical trees)
             rf = TrafficRandomForest(
                 target_name=target,
                 n_estimators=self.n_estimators,
                 random_state=self.random_state,
+                n_jobs=1,
             )
             cv_rf_mean, cv_rf_std = self._compute_cv_rmse(rf.model, X_train, y_tr, use_chronological)
             t0 = time.time()
@@ -326,13 +330,15 @@ class UserModelTrainer:
                 "Test_Samples": len(y_te),
             })
 
-            # 2. Train XGBoost (separate per target, exact same X_train/y_tr and X_test/y_te)
+            # 2. Train XGBoost (separate per target, exact same X_train/y_tr and X_test/y_te;
+            # n_jobs=1 prevents OpenMP thread contention on shared 1-vCPU cloud containers)
             xgb = TrafficXGBoost(
                 target_name=target,
                 n_estimators=self.n_estimators,
                 max_depth=5,
                 learning_rate=0.05,
                 random_state=self.random_state,
+                n_jobs=1,
             )
             cv_xgb_mean, cv_xgb_std = self._compute_cv_rmse(xgb.model, X_train, y_tr, use_chronological)
             t0 = time.time()

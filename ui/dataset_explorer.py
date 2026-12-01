@@ -74,20 +74,9 @@ def render_dataset_explorer_page():
     """).strip()
     st.markdown(callout_html, unsafe_allow_html=True)
 
-    # Banner status workspace aktif bila sudah ada dataset tersimpan pada sesi ini
-    if workspace.active_raw_df is not None and workspace.active_analysis is not None:
-        col_ws1, col_ws2 = st.columns([4, 1])
-        with col_ws1:
-            st.success(
-                f"📌 **Workspace Sesi Aktif (`{workspace.session_id}`):** `{workspace.active_dataset_name}` "
-                f"({len(workspace.active_raw_df):,} baris × {len(workspace.active_raw_df.columns)} kolom • "
-                f"{_format_scenario_badge(workspace.active_analysis.scenario)}). "
-                "Dataset siap dipakai langsung di Menu 9, Menu 5, dan Menu 10."
-            )
-        with col_ws2:
-            if st.button("🔄 Reset Workspace Sesi", use_container_width=True, key="menu2_reset_workspace"):
-                reset_user_session_workspace()
-                st.rerun()
+    # Placeholder banner di bagian atas — diisi SETELAH Section 1 memuat unggahan baru
+    # agar nama dataset aktif selalu akurat pada render pass yang sama.
+    workspace_banner_slot = st.empty()
 
     # 1. Pilihan Sumber Data
     st.markdown("### 📂 1. Pilih atau Unggah Sumber Data")
@@ -215,6 +204,22 @@ def render_dataset_explorer_page():
     if df_current is None or df_current.empty:
         st.warning("Dataset kosong atau belum dipilih.")
         return
+
+    # Isi banner Workspace Sesi Aktif dengan state terkini setelah proses upload/load
+    if workspace.active_raw_df is not None and workspace.active_analysis is not None:
+        with workspace_banner_slot.container():
+            col_ws1, col_ws2 = st.columns([4, 1])
+            with col_ws1:
+                st.success(
+                    f"📌 **Workspace Sesi Aktif (`{workspace.session_id}`):** `{workspace.active_dataset_name}` "
+                    f"({len(workspace.active_raw_df):,} baris × {len(workspace.active_raw_df.columns)} kolom • "
+                    f"{_format_scenario_badge(workspace.active_analysis.scenario)}). "
+                    "Dataset siap dipakai langsung di Menu 9, Menu 5, dan Menu 10."
+                )
+            with col_ws2:
+                if st.button("🔄 Reset Workspace Sesi", use_container_width=True, key="menu2_reset_workspace"):
+                    reset_user_session_workspace()
+                    st.rerun()
 
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
