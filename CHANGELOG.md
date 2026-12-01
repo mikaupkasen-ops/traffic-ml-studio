@@ -6,6 +6,24 @@ Format mengacu pada standar [Keep a Changelog](https://keepachangelog.com/id-ID/
 
 ---
 
+## [1.6.2] - 2026-12-01 (Siklus 1: Fondasi Dataset Baru & Koreksi Anti-Leakage)
+
+### Perbaikan Metodologi Preprocessing (Anti-Leakage)
+- **Koreksi Data Leakage pada Imputasi Missing Values (`preprocessing/preprocessing.py`, `experiments/experiment_runner.py`):**
+  - Menambahkan `LeakageSafeImputer` dan `split_and_impute_without_leakage()` sehingga imputasi statistik (`mean`/`median`) di-`fit` **strictly pada `X_train` setelah train/test split** dan statistik beku tersebut diterapkan ke `X_test` serta inferensi melalui `TrafficInputTransformer(imputer_stats=...)`.
+  - Nilai target (`Delay`, `Queue_Length`) yang kosong tidak pernah diimputasi (baris tanpa ground truth selalu dipisahkan/dibuang).
+  - *Catatan Integritas Ilmiah:* Hasil eksperimen baseline sintetis (`dummy_traffic.csv`, 0 nilai hilang) **tidak berubah** karena dataset baseline tidak memiliki missing values; koreksi ini mencegah bias evaluasi pada dataset nyata baru yang memiliki nilai kosong.
+
+### Diperbaiki & Ditambahkan (Fixed & Added)
+- **Pemisahan Kolom Metadata/Teks dari Fitur Prediktor (`select_predictor_columns`):** Kolom non-fitur seperti nama simpang, observer, atau kategori teks dipisahkan secara eksplisit agar tidak memicu crash pada pelatihan Random Forest maupun XGBoost.
+- **Guard Subset Fitur pada `TrafficInputTransformer`:** Validasi fisika kini memeriksa keberadaan tiap kolom (`if col in ordered_df.columns`) sehingga model dengan subset fitur valid tidak melempar `KeyError`, serta menambahkan `validate_and_transform_with_report()` untuk isolasi baris anomali.
+- **Dukungan CSV Delimiter `;` & Desimal Koma (`ui/components.py`, `preprocessing/preprocessing.py`):** Auto-deteksi pemisah koma/titik koma (ekspor Excel regional Indonesia) dan normalisasi angka bertipe teks (`"0,85"`, `"1.250,50"`, spasi, token `"N/A"`/`"-"`).
+- **Laporan Audit Pembersihan Data (`DatasetCleaningReport` & `clean_dataset_with_report`):** Pelacakan transparan baris awal, duplikat dibuang, sel numerik dinormalisasi, baris hilang, nilai diimputasi, baris anomali dikarantina beserta alasannya, dan baris akhir.
+- **Klasifikasi Skenario Skema (`dataset/schema_mapper.py`):** Menambahkan flag eksplisit `inference_ready`, `training_ready`, dan `scenario_detected` (`A_TRAINING_AND_EVALUATION`, `B_INFERENCE_ONLY`, `C_INCOMPATIBLE_SCHEMA`) tanpa memecah kompatibilitas `status` lama.
+- **Test Suite 12 Dataset Terkontrol (`tests/test_new_dataset_pipeline.py`):** 11 pengujian terisolasi (`tmp_path`) mencakup 12 variasi dataset baru, pembuktian matematis anti-leakage, serta pelatihan/inferensi/evaluasi RF & XGBoost.
+
+---
+
 ## [1.5.0] - 2026-11-24
 
 ### Ditambahkan (Added)

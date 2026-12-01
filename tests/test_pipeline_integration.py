@@ -7,12 +7,13 @@ import pandas as pd
 from experiments.experiment_runner import ExperimentRunner
 
 
-def test_17_pipeline_runs_default_synthetic():
-    """17. Test that default pipeline executes with synthetic dataset without breaking."""
+def test_17_pipeline_runs_default_synthetic(tmp_path):
+    """17. Test that default pipeline executes with synthetic dataset without breaking or overwriting production models."""
     runner = ExperimentRunner(
         dataset_path="dataset/dummy_traffic.csv",
         source_type="synthetic",
         output_dir="results/synthetic",
+        models_dir=tmp_path / "models",
         random_state=42,
     )
     results = runner.run_pipeline()
@@ -59,6 +60,7 @@ def test_external_csv_pipeline_execution(tmp_path, sample_valid_df):
         dataset_path=ext_path,
         source_type="external",
         output_dir=out_dir,
+        models_dir=tmp_path / "models_ext",
         random_state=42,
     )
     results = runner.run_pipeline()

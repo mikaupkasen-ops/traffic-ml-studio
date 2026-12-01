@@ -33,7 +33,12 @@ from evaluation.evaluation import (
 )
 from models.random_forest import TrafficRandomForest
 from models.xgboost_model import TrafficXGBoost
-from preprocessing.preprocessing import preprocess_data, split_dataset, TrafficInputTransformer
+from preprocessing.preprocessing import (
+    preprocess_data,
+    split_and_impute_without_leakage,
+    split_dataset,
+    TrafficInputTransformer,
+)
 from visualization.visualization import (
     plot_actual_vs_predicted,
     plot_correlation_matrix,
@@ -255,14 +260,30 @@ class ExperimentRunner:
         print("[3/10] Applying schema mapping to standard features and targets...")
         self.mapped_df = apply_mapping(self.raw_df, self.compatibility_report["mapping"])
 
-        # 4. Preprocessing & validation
+        # 4. Preprocessing & validation (defer statistical imputation until after split to prevent data leakage)
         print("[4/10] Running preprocessing with domain physical validations...")
-        X, y = preprocess_data(self.mapped_df, missing_strategy=missing_strategy)
+        defer_imp = missing_strategy in ("mean", "median")
+        X, y = preprocess_data(
+            self.mapped_df,
+            missing_strategy=missing_strategy,
+            defer_imputation=defer_imp,
+        )
 
-        # 5. Train-test split (80:20, seed 42)
+        # 5. Train-test split (80:20, seed 42) + leakage-free post-split imputation fitted strictly on X_train
         print("[5/10] Splitting dataset into train (80%) and test (20%)...")
-        self.splits = split_dataset(X, y, test_size=0.20, random_state=self.random_state)
+        if defer_imp:
+            self.splits = split_and_impute_without_leakage(
+                X,
+                y,
+                test_size=0.20,
+                random_state=self.random_state,
+                missing_strategy=missing_strategy,
+            )
+        else:
+            self.splits = split_dataset(X, y, test_size=0.20, random_state=self.random_state)
         X_train, X_test = self.splits["X_train"], self.splits["X_test"]
+        fitted_imputer = self.splits.get("imputer")
+        imputer_stats = fitted_imputer.statistics_ if fitted_imputer is not None else None
 
         # 6. Model Training, 5-Fold Cross-Validation & Predictions
         print("[6/10] Running 5-Fold CV and training models on training set...")
@@ -280,8 +301,11 @@ class ExperimentRunner:
             y_test_target = y.loc[X_test.index, target]
             y_test_dict[target] = y_test_target
 
-            # Pair with dedicated input transformer
-            input_transformer = TrafficInputTransformer(feature_names=list(X_train.columns))
+            # Pair with dedicated input transformer (carrying train-fitted imputer stats if applicable)
+            input_transformer = TrafficInputTransformer(
+                feature_names=list(X_train.columns),
+                imputer_stats=imputer_stats,
+            )
 
             # Train Random Forest
             rf_model = TrafficRandomForest(target_name=target, n_estimators=200, random_state=self.random_state)

@@ -490,6 +490,16 @@ def generate_compatibility_report(
             f"Missing features: {missing_features}). Restricted single-target or reduced-feature modeling supported."
         )
 
+    # Explicit scenario flags (preserve existing `status` contract for backward compatibility)
+    inference_ready = (not bool(ambiguous)) and (len(missing_features) == 0)
+    training_ready = (not bool(ambiguous)) and (len(available_targets) >= 1) and (len(available_features) >= 3)
+    if training_ready:
+        scenario_detected = "A_TRAINING_AND_EVALUATION"
+    elif inference_ready:
+        scenario_detected = "B_INFERENCE_ONLY"
+    else:
+        scenario_detected = "C_INCOMPATIBLE_SCHEMA"
+
     report = {
         "dataset_name": dataset_name,
         "source_type": source_type,
@@ -501,6 +511,9 @@ def generate_compatibility_report(
         "available_targets": available_targets,
         "missing_targets": missing_targets,
         "ambiguous_columns": ambiguous,
+        "inference_ready": inference_ready,
+        "training_ready": training_ready,
+        "scenario_detected": scenario_detected,
         "data_quality": {
             "missing_values_count": null_counts,
             "duplicate_rows_count": num_duplicates,

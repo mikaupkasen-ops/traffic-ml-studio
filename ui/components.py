@@ -903,14 +903,30 @@ def validate_and_load_uploaded_dataframe(
         last_err: Optional[Exception] = None
         for enc in ("utf-8", "utf-8-sig", "latin1", "cp1252"):
             try:
-                df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc)
+                # Auto-detect delimiter (supports comma ',' and Indonesian Excel semicolon ';')
+                df_try = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=None, engine="python")
+                if len(df_try.columns) == 1:
+                    first_line = file_bytes.splitlines()[0].decode(enc, errors="ignore") if file_bytes else ""
+                    if ";" in first_line:
+                        df_semi = pd.read_csv(io.BytesIO(file_bytes), encoding=enc, sep=";")
+                        if len(df_semi.columns) > 1:
+                            df_try = df_semi
+                df = df_try
                 last_err = None
                 break
             except UnicodeDecodeError as exc:
                 last_err = exc
                 continue
             except Exception as exc:
-                return None, f"Berkas CSV `{filename}` rusak atau tidak sesuai format tabel: {exc}"
+                try:
+                    df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc)
+                    last_err = None
+                    break
+                except UnicodeDecodeError as u_exc:
+                    last_err = u_exc
+                    continue
+                except Exception:
+                    return None, f"Berkas CSV `{filename}` rusak atau tidak sesuai format tabel: {exc}"
         if df is None:
             return None, f"Gagal mendekode karakter berkas CSV `{filename}`: {last_err}"
     else:
