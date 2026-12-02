@@ -3,6 +3,7 @@
 from datetime import datetime
 from pathlib import Path
 import io
+from typing import List, Optional, Tuple
 import pandas as pd
 import streamlit as st
 
@@ -15,6 +16,7 @@ from ui.components import (
     MAX_UPLOAD_SIZE_MB,
     get_shared_prediction_engine,
     get_user_session_workspace,
+    inspect_excel_sheets,
     render_disclaimer_banner,
     render_kpi_card,
     render_page_header,
@@ -34,6 +36,60 @@ def get_prediction_engine() -> TrafficPredictionEngine:
 def _get_user_workspace() -> UserSessionWorkspace:
     """Return strictly per-session isolated UserSessionWorkspace shared across Menus 2, 5, 9, and 10."""
     return get_user_session_workspace()
+
+
+def check_session_model_compatibility(workspace: UserSessionWorkspace) -> Tuple[bool, str]:
+    """Check whether session-trained models are compatible with the currently active dataset schema."""
+    tr = workspace.training_result
+    analysis = workspace.active_analysis
+    if tr is None or not tr.models:
+        return False, ""
+    if analysis is None:
+        return False, "Belum ada dataset aktif untuk memvalidasi kompatibilitas model sesi."
+
+    required_feats = set(tr.feature_names)
+    available_feats = set(analysis.available_features)
+    missing_for_session = sorted(required_feats - available_feats)
+    if missing_for_session:
+        return False, (
+            f"Model sesi sebelumnya (dilatih dari `{tr.dataset_name}`) tidak kompatibel dengan dataset aktif "
+            f"`{workspace.active_dataset_name}` karena fitur wajib berikut tidak tersedia: "
+            f"`{', '.join(missing_for_session)}`. Latih ulang Skenario A pada dataset baru atau gunakan model bawaan."
+        )
+    return True, ""
+
+
+def resolve_dual_inference_model_selection(
+    workspace: UserSessionWorkspace,
+    current_selection: Optional[str],
+    just_trained: bool = False,
+) -> Tuple[List[str], str, Optional[str]]:
+    """Deterministically resolve valid model choices and active selection for Dual Inference dropdown.
+
+    Guarantees:
+    1. After Scenario A training succeeds (`just_trained=True`), automatically selects
+       `user_session_trained` so the dropdown never stays stuck on synthetic defaults.
+    2. After session reset or incompatible dataset upload, safely falls back to a valid
+       pretrained model and returns an explicit incompatibility warning when relevant.
+    3. The selected value is always strictly within `source_choices`.
+    """
+    source_choices = ["pretrained_synthetic", "pretrained_synthetic_optimized"]
+    incompat_warning: Optional[str] = None
+
+    is_compat, reason = check_session_model_compatibility(workspace)
+    if is_compat:
+        source_choices.insert(0, "user_session_trained")
+    elif reason:
+        incompat_warning = reason
+
+    if just_trained and "user_session_trained" in source_choices:
+        selected = "user_session_trained"
+    elif current_selection in source_choices:
+        selected = str(current_selection)
+    else:
+        selected = source_choices[0]
+
+    return source_choices, selected, incompat_warning
 
 
 def render_batch_prediction_page():
@@ -66,17 +122,8 @@ def render_batch_prediction_page():
         unsafe_allow_html=True,
     )
 
-    if workspace.active_raw_df is not None and workspace.active_analysis is not None:
-        map_info = (
-            f" • Pemetaan manual aktif ({len(workspace.manual_mapping)} kolom)"
-            if workspace.manual_mapping
-            else ""
-        )
-        st.info(
-            f"📌 **Dataset Aktif di Workspace Sesi (`{workspace.session_id}`):** **`{workspace.active_dataset_name}`** "
-            f"({workspace.active_source_label} • {len(workspace.active_raw_df):,} baris × {len(workspace.active_raw_df.columns)} kolom{map_info}). "
-            "Dataset ini langsung siap diproses di bawah tanpa perlu mengunggah ulang."
-        )
+    # Placeholder banner atas — diisi SETELAH uploader / tombol contoh memutakhirkan workspace
+    workspace_banner_slot = st.empty()
 
     uploaded_file = st.file_uploader(
         f"Opsional — Unggah Berkas CSV / Excel Baru untuk Mengganti Dataset Aktif (Maks. {MAX_UPLOAD_SIZE_MB} MB):",
@@ -97,9 +144,29 @@ def render_batch_prediction_page():
 
     # Muat sumber baru hanya bila pengguna secara eksplisit mengunggah file di Menu 9 atau menekan tombol contoh
     if uploaded_file is not None:
+        selected_sheet = 0
+        ext_uploaded = Path(uploaded_file.name).suffix.lower()
+        uploaded_ds_name = uploaded_file.name
+
+        if ext_uploaded in (".xlsx", ".xls"):
+            sheets, sheet_err = inspect_excel_sheets(uploaded_file)
+            if sheet_err:
+                st.error(sheet_err)
+                return
+            if len(sheets) > 1:
+                selected_sheet = st.selectbox(
+                    f"📑 Berkas Excel `{uploaded_file.name}` memiliki {len(sheets)} sheet — pilih sheet:",
+                    options=sheets,
+                    key="menu9_excel_sheet",
+                )
+                uploaded_ds_name = f"{uploaded_file.name} [{selected_sheet}]"
+            elif len(sheets) == 1:
+                selected_sheet = sheets[0]
+
         df_loaded, load_err = validate_and_load_uploaded_dataframe(
             uploaded_file,
             allowed_extensions=(".csv", ".xlsx", ".xls"),
+            sheet_name=selected_sheet,
         )
         if load_err:
             st.error(load_err)
@@ -108,7 +175,7 @@ def render_batch_prediction_page():
         preserved_manual = (
             dict(workspace.manual_mapping)
             if (
-                workspace.active_dataset_name == uploaded_file.name
+                workspace.active_dataset_name == uploaded_ds_name
                 and workspace.active_raw_df is not None
                 and workspace.active_raw_df.shape == df_loaded.shape
                 and list(workspace.active_raw_df.columns) == list(df_loaded.columns)
@@ -118,7 +185,7 @@ def render_batch_prediction_page():
         pipeline.load_into_workspace(
             workspace,
             df_loaded,
-            dataset_name=uploaded_file.name,
+            dataset_name=uploaded_ds_name,
             manual_mapping=preserved_manual,
             source_label="Eksternal (Unggahan Menu 9)",
         )
@@ -157,6 +224,18 @@ def render_batch_prediction_page():
             "unggah langsung di atas, atau klik salah satu tombol contoh bawaan."
         )
         return
+
+    # Isi banner atas dengan dataset aktif terbaru pada render pass yang sama
+    map_info = (
+        f" • Pemetaan manual aktif ({len(workspace.manual_mapping)} kolom)"
+        if workspace.manual_mapping
+        else ""
+    )
+    workspace_banner_slot.info(
+        f"📌 **Dataset Aktif di Workspace Sesi (`{workspace.session_id}`):** **`{workspace.active_dataset_name}`** "
+        f"({workspace.active_source_label} • {len(workspace.active_raw_df):,} baris × {len(workspace.active_raw_df.columns)} kolom{map_info}). "
+        "Dataset ini langsung siap diproses di bawah tanpa perlu mengunggah ulang."
+    )
 
     df_input = workspace.active_raw_df
     input_source_name = workspace.active_dataset_name or "user_dataset.csv"
@@ -209,6 +288,8 @@ def render_batch_prediction_page():
             f"Seluruh **{len(analysis.available_features)}/8** fitur fisik terpetakan. "
             "Mode Dual Inference (Random Forest vs XGBoost) siap dijalankan."
         )
+
+    just_trained_now = False
 
     # =====================================================================
     # SKENARIO A PANEL: Training & Evaluasi RF vs XGBoost (In-Memory Sesi)
@@ -286,9 +367,11 @@ def render_batch_prediction_page():
                         state="complete",
                         expanded=False,
                     )
+                just_trained_now = True
                 st.success(
                     f"Training selesai! Model RF & XGBoost untuk target {', '.join(tr_res.target_names)} "
-                    f"tersimpan di memori sesi `{workspace.session_id}` (Train={tr_res.n_train}, Test={tr_res.n_test})."
+                    f"tersimpan di memori sesi `{workspace.session_id}` (Train={tr_res.n_train}, Test={tr_res.n_test}). "
+                    "Dropdown Dual Inference otomatis diarahkan ke **Model Terlatih Sesi Anda**."
                 )
             except Exception as exc:
                 st.error(f"Gagal menjalankan training Skenario A: {exc}")
@@ -345,19 +428,31 @@ def render_batch_prediction_page():
             key="siklus2_exec_mode",
         )
 
+    incompat_session_warning: Optional[str] = None
     with col_m2:
         if exec_mode == "dual_rf_xgb":
-            source_choices = ["pretrained_synthetic", "pretrained_synthetic_optimized"]
-            if workspace.training_result is not None:
-                source_choices.insert(0, "user_session_trained")
+            source_choices, resolved_source, incompat_session_warning = resolve_dual_inference_model_selection(
+                workspace=workspace,
+                current_selection=st.session_state.get("siklus2_dual_source"),
+                just_trained=just_trained_now,
+            )
+            # Sinkronkan state widget SEBELUM selectbox dirender agar model terlatih sesi
+            # langsung terpilih otomatis pada render pass yang sama setelah Skenario A selesai.
+            st.session_state["siklus2_dual_source"] = resolved_source
+
+            source_labels = {
+                "user_session_trained": (
+                    f"Model Terlatih Sesi Anda (dilatih dari: {workspace.training_result.dataset_name})"
+                    if workspace.training_result
+                    else "Model Terlatih Sesi Anda"
+                ),
+                "pretrained_synthetic": "Model Bawaan Sintetis (Baseline)",
+                "pretrained_synthetic_optimized": "Model Bawaan Sintetis (Optimized)",
+            }
             dual_source = st.selectbox(
                 "Sumber Model Dual Inference:",
                 source_choices,
-                format_func=lambda x: {
-                    "user_session_trained": f"Model Terlatih Sesi Anda ({workspace.training_result.dataset_name})" if workspace.training_result else "Model Sesi",
-                    "pretrained_synthetic": "Model Bawaan Sintetis (Baseline)",
-                    "pretrained_synthetic_optimized": "Model Bawaan Sintetis (Optimized)",
-                }[x],
+                format_func=lambda x: source_labels[x],
                 key="siklus2_dual_source",
             )
         else:
@@ -382,6 +477,9 @@ def render_batch_prediction_page():
             )
 
     if exec_mode == "dual_rf_xgb":
+        if incompat_session_warning:
+            st.warning(f"⚠️ **Validasi Kompatibilitas Model Sesi:** {incompat_session_warning}")
+        st.caption(f"🎯 **Model aktif yang akan dijalankan:** `{source_labels[dual_source]}` (`{dual_source}`)")
         if st.button("Jalankan Dual Inference (RF vs XGBoost)", type="primary", use_container_width=True, key="menu9_run_dual_btn"):
             try:
                 with st.status(

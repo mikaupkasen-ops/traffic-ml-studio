@@ -25,6 +25,7 @@ from ui.components import (
     apply_plotly_theme,
     get_shared_prediction_engine,
     get_user_session_workspace,
+    inspect_excel_sheets,
     render_kpi_card,
     render_page_header,
     reset_user_session_workspace,
@@ -152,10 +153,29 @@ def render_dataset_explorer_page():
         )
 
         if uploaded_file is not None:
+            selected_sheet = 0
+            ext_uploaded = Path(uploaded_file.name).suffix.lower()
             dataset_name = uploaded_file.name
+
+            if ext_uploaded in (".xlsx", ".xls"):
+                sheets, sheet_err = inspect_excel_sheets(uploaded_file)
+                if sheet_err:
+                    st.error(sheet_err)
+                    return
+                if len(sheets) > 1:
+                    selected_sheet = st.selectbox(
+                        f"📑 Berkas Excel `{uploaded_file.name}` memiliki {len(sheets)} sheet — pilih sheet yang akan dimuat:",
+                        options=sheets,
+                        key="menu2_excel_sheet",
+                    )
+                    dataset_name = f"{uploaded_file.name} [{selected_sheet}]"
+                elif len(sheets) == 1:
+                    selected_sheet = sheets[0]
+
             df_loaded, load_err = validate_and_load_uploaded_dataframe(
                 uploaded_file,
                 allowed_extensions=(".csv", ".xlsx", ".xls"),
+                sheet_name=selected_sheet,
             )
             if load_err:
                 st.error(load_err)

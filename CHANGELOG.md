@@ -25,7 +25,13 @@ Format mengacu pada standar [Keep a Changelog](https://keepachangelog.com/id-ID/
   - Menghapus label statis `"117 / 117 Tests"` dan `"v1.6.0"` serta menggantinya dengan konstanta terpusat (`APP_VERSION = "v1.6.4"`, `CORE_ENGINE_VERSION = "v1.6.4"`, `VERIFIED_TEST_COUNT = 226`).
   - Memperbaiki CSS `.traffic-kpi-value` agar angka desimal tidak terpecah canggung pada resolusi desktop.
 - **Automated Cross-Menu Integration Tests (`tests/test_cross_menu_integration.py`):**
-  - Menambahkan 18 pengujian integrasi lintas menu (total **226 passed, 0 failed, 0 skipped**) yang memverifikasi seluruh alur Menu 2 → 9 → 5 → 10, isolasi dua sesi pengguna, reset parsial, perbaikan spinner, ekspor dengan/tanpa model, dan 0 mutasi pada `saved_models/`.
+  - Menambahkan 18 pengujian integrasi lintas menu (total 226 tests pada rilis awal Siklus 3) yang memverifikasi seluruh alur Menu 2 → 9 → 5 → 10, isolasi dua sesi pengguna, reset parsial, perbaikan spinner, ekspor dengan/tanpa model, dan 0 mutasi pada `saved_models/`.
+- **Audit Kesiapan Produksi & Perbaikan Siklus 4 (`ui/components.py`, `ui/dataset_explorer.py`, `ui/batch_prediction_view.py`, `ui/signal_optimization_view.py`, `dataset/user_model_trainer.py`, `tests/test_production_readiness_siklus4.py`):**
+  - **Dukungan Excel Multi-Sheet & Normalisasi Numerik Teks:** Menambahkan `inspect_excel_sheets()` serta pemilih sheet otomatis pada Menu 2 dan Menu 9 saat berkas `.xlsx` memiliki >1 sheet, menerapkan normalisasi angka desimal koma pada sel Excel bertipe teks, dan menangani berkas Excel rusak/`.xls` secara informatif tanpa traceback mentah.
+  - **Sinkronisasi Otomatis Dropdown Model & Guard Kompatibilitas Skema:** Menambahkan `check_session_model_compatibility()` dan `resolve_dual_inference_model_selection()` di Menu 9 sehingga setelah training Skenario A selesai, `st.session_state["siklus2_dual_source"]` otomatis menunjuk ke `Model Terlatih Sesi Anda`, kembali bersih saat `Reset Sesi`, dan memblokir pemakaian model sesi lama yang tidak kompatibel saat dataset baru dengan skema berbeda diunggah.
+  - **Isolasi Disk Multiuser Menu 7:** Menjalankan simulasi interaktif Menu 7 di dalam `tempfile.TemporaryDirectory` agar tidak menimpa artefak arsip bersama `results/optimization/traffic_signal/`.
+  - **Performa Training Cloud 1-vCPU:** Menetapkan `n_jobs=1` di `UserModelTrainer` untuk mencegah *OpenMP/loky thread thrashing* pada Streamlit Community Cloud.
+  - **Regression Test Suite Siklus 4:** Menambahkan 16 pengujian baru (10 kondisi Excel `.xlsx`, 5 pengujian dropdown state/kompatibilitas, 1 pengujian isolasi disk Menu 7) dengan total **242 passed, 0 failed, 0 skipped**.
 
 ---
 

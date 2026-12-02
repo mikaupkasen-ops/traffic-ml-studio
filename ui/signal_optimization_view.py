@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import tempfile
 import textwrap
 import pandas as pd
 import plotly.graph_objects as go
@@ -236,23 +237,31 @@ def render_signal_optimization_page():
         if st.button("Jalankan Simulasi Optimasi Waktu Sinyal", type="primary", use_container_width=True, disabled=not is_constraints_feasible):
             try:
                 with st.spinner("Mengevaluasi seluruh kandidat alokasi waktu hijau yang layak secara fisik..."):
-                    approaches, constraints = optimizer.load_intersection_from_dataframe(
-                        df=df_intersection,
-                        lost_time_total=float(lost_time),
-                        min_green_per_phase=float(min_green),
-                        max_green_per_phase=float(max_green),
-                    )
-                    constraints.cycle_time = float(cycle_time)
+                    # Jalankan optimasi interaktif pada direktori sementara terisolasi agar
+                    # tidak menimpa artefak arsip bersama di results/optimization/traffic_signal/
+                    with tempfile.TemporaryDirectory(prefix="traffic_opt_") as tmp_opt_dir:
+                        isolated_optimizer = TrafficSignalOptimizer(
+                            prediction_engine=get_shared_prediction_engine(),
+                            models_dir=PROJECT_ROOT / "saved_models",
+                            output_dir=Path(tmp_opt_dir),
+                        )
+                        approaches, constraints = isolated_optimizer.load_intersection_from_dataframe(
+                            df=df_intersection,
+                            lost_time_total=float(lost_time),
+                            min_green_per_phase=float(min_green),
+                            max_green_per_phase=float(max_green),
+                        )
+                        constraints.cycle_time = float(cycle_time)
 
-                    opt_result = optimizer.optimize_signal(
-                        approaches=approaches,
-                        constraints=constraints,
-                        model_name=model_algo,
-                        objective=objective,
-                        delay_weight=float(w_delay),
-                        queue_weight=float(w_queue),
-                        step=float(step_green),
-                    )
+                        opt_result = isolated_optimizer.optimize_signal(
+                            approaches=approaches,
+                            constraints=constraints,
+                            model_name=model_algo,
+                            objective=objective,
+                            delay_weight=float(w_delay),
+                            queue_weight=float(w_queue),
+                            step=float(step_green),
+                        )
 
                 st.session_state["last_signal_opt_result"] = opt_result
                 st.success("Simulasi optimasi sinyal berhasil diselesaikan!")

@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # =============================================================================
 APP_VERSION = "v1.6.4"
 CORE_ENGINE_VERSION = "v1.6.4"
-VERIFIED_TEST_COUNT = 226
+VERIFIED_TEST_COUNT = 242
 VERIFIED_TEST_LABEL = f"{VERIFIED_TEST_COUNT} / {VERIFIED_TEST_COUNT} Tests (100%)"
 
 # =============================================================================
@@ -886,10 +886,74 @@ def reset_user_session_workspace():
         "last_batch_result",
         "batch_history",
         "explorer_dataset_sig",
+        "siklus2_dual_source",
+        "menu2_excel_sheet",
+        "menu9_excel_sheet",
     ):
         if key in st.session_state:
-            st.session_state[key] = [] if key == "batch_history" else None
+            if key == "batch_history":
+                st.session_state[key] = []
+            elif key in ("siklus2_dual_source", "menu2_excel_sheet", "menu9_excel_sheet"):
+                del st.session_state[key]
+            else:
+                st.session_state[key] = None
     return workspace
+
+
+def inspect_excel_sheets(
+    uploaded_file: Any,
+    max_size_mb: int = MAX_UPLOAD_SIZE_MB,
+) -> Tuple[List[str], Optional[str]]:
+    """Inspect sheet names of an uploaded Excel file strictly in memory.
+
+    Returns
+    -------
+    (sheet_names, error_message) : tuple
+        List of available sheet names and None on success, or ([], user-friendly error).
+    """
+    import io
+
+    if uploaded_file is None:
+        return [], "Belum ada berkas yang diunggah."
+
+    filename = str(getattr(uploaded_file, "name", "") or "").strip()
+    ext = Path(filename).suffix.lower()
+    if ext not in (".xlsx", ".xls"):
+        return [], None
+
+    try:
+        file_bytes = uploaded_file.getvalue()
+    except Exception as exc:
+        return [], f"Gagal membaca isi berkas Excel `{filename}`: {exc}"
+
+    if not file_bytes:
+        return [], f"Berkas Excel `{filename}` kosong (0 byte). Pastikan berkas berisi data tabel yang valid."
+
+    max_bytes = max_size_mb * 1024 * 1024
+    if len(file_bytes) > max_bytes:
+        size_mb = len(file_bytes) / (1024 * 1024)
+        return [], (
+            f"Ukuran berkas `{filename}` ({size_mb:.2f} MB) melebihi batas maksimal hosting sebesar "
+            f"{max_size_mb} MB."
+        )
+
+    try:
+        engine = "openpyxl" if ext == ".xlsx" else None
+        with pd.ExcelFile(io.BytesIO(file_bytes), engine=engine) as xls:
+            sheets = [str(s) for s in xls.sheet_names]
+    except ImportError:
+        return [], (
+            f"Format Excel lama `{ext}` pada `{filename}` membutuhkan pustaka `xlrd` yang tidak tersedia. "
+            "Silakan simpan ulang berkas sebagai `.xlsx` atau `.csv`."
+        )
+    except Exception as exc:
+        return [], (
+            f"Berkas Excel `{filename}` rusak, terenkripsi, atau tidak sesuai format Excel yang valid: {exc}"
+        )
+
+    if not sheets:
+        return [], f"Berkas Excel `{filename}` tidak memiliki lembar kerja (sheet) yang dapat dibaca."
+    return sheets, None
 
 
 def validate_and_load_uploaded_dataframe(
@@ -897,6 +961,7 @@ def validate_and_load_uploaded_dataframe(
     allowed_extensions: Optional[Tuple[str, ...]] = None,
     max_size_mb: int = MAX_UPLOAD_SIZE_MB,
     max_rows: int = MAX_UPLOAD_ROWS,
+    sheet_name: Any = 0,
 ) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
     """Safely validate and parse an uploaded CSV/Excel file strictly in memory.
 
@@ -992,7 +1057,23 @@ def validate_and_load_uploaded_dataframe(
     else:
         try:
             engine = "openpyxl" if ext == ".xlsx" else None
-            df = pd.read_excel(io.BytesIO(file_bytes), engine=engine)
+            df = pd.read_excel(io.BytesIO(file_bytes), sheet_name=sheet_name, engine=engine)
+            # Normalize text-stored numeric columns in Excel (e.g. '0,850' stored as text)
+            # strictly when every non-empty cell is validly numeric (preserves text metadata columns)
+            from preprocessing.preprocessing import coerce_numeric_series
+
+            for col in df.columns:
+                if df[col].dtype == object or str(df[col].dtype) == "string":
+                    num_ser, coerced, unparseable = coerce_numeric_series(df[col])
+                    if coerced > 0 and unparseable == 0:
+                        df[col] = num_ser
+        except ImportError:
+            return None, (
+                f"Format Excel lama `{ext}` pada `{filename}` membutuhkan pustaka `xlrd` yang tidak tersedia. "
+                "Silakan simpan ulang berkas sebagai `.xlsx` atau `.csv`."
+            )
+        except ValueError as exc:
+            return None, f"Sheet Excel yang dipilih pada `{filename}` tidak ditemukan atau tidak valid: {exc}"
         except Exception as exc:
             return None, f"Berkas Excel `{filename}` rusak atau tidak dapat dibaca: {exc}"
 
