@@ -7,7 +7,7 @@ Run with:
 
 import streamlit as st
 
-from ui.components import apply_custom_css, render_sidebar
+from ui.components import APP_VERSION, apply_custom_css, render_sidebar
 from ui.overview import render_overview_page
 from ui.dataset_explorer import render_dataset_explorer_page
 from ui.traffic_prediction import render_traffic_prediction_page
@@ -23,7 +23,7 @@ from ui.simulation_view import render_simulation_page
 
 # Page configuration
 st.set_page_config(
-    page_title="Traffic ML Studio v1.6.4 • Modern Traffic Analytics",
+    page_title=f"Traffic ML Studio {APP_VERSION} • Modern Traffic Analytics",
     page_icon="🚦",
     layout="wide",
     initial_sidebar_state="expanded",
