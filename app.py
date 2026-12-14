@@ -7,7 +7,7 @@ Run with:
 
 import streamlit as st
 
-from ui.components import APP_VERSION, apply_custom_css, render_sidebar
+from ui.components import APP_VERSION, VERIFIED_TEST_COUNT, apply_custom_css, render_sidebar
 from ui.overview import render_overview_page
 from ui.dataset_explorer import render_dataset_explorer_page
 from ui.traffic_prediction import render_traffic_prediction_page
@@ -28,6 +28,9 @@ st.set_page_config(
     page_icon="🚦",
     layout="wide",
     initial_sidebar_state="expanded",
+    menu_items={
+        "About": f"Traffic ML Studio {APP_VERSION} — {VERIFIED_TEST_COUNT} automated tests passing."
+    },
 )
 
 

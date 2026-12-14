@@ -40,6 +40,9 @@ from ui.components import (
 )
 from visualization.decision_tree_visualizer import (
     compute_tree_structure_fingerprint,
+    explain_rf_tree,
+    explain_root_split_chart,
+    explain_xgb_tree,
     export_all_rf_rules_text,
     export_all_xgb_rules_text,
     export_rf_tree_rules,
@@ -69,6 +72,27 @@ def _df_to_csv_bytes(df: pd.DataFrame) -> bytes:
     buf = io.StringIO()
     df.to_csv(buf, index=False)
     return buf.getvalue().encode("utf-8")
+
+
+def _render_tree_explanation_box(
+    exp: Dict[str, Any],
+    compact: bool = False,
+    expander_label: Optional[str] = None,
+) -> None:
+    """Render a data-driven explanation card directly beneath a rendered decision tree diagram."""
+    if compact:
+        st.info(f"📖 **Penjelasan Diagram:** {exp['short_summary']}")
+        if expander_label:
+            with st.expander(expander_label, expanded=False):
+                for bullet in exp.get("detail_bullets", []):
+                    st.markdown(f"- {bullet}")
+    else:
+        st.markdown(
+            f"##### 📖 Penjelasan Diagram — {exp['algorithm']} (`{exp['target']}`) • Pohon #{exp['tree_num']}"
+        )
+        st.info(exp["short_summary"])
+        for bullet in exp.get("detail_bullets", []):
+            st.markdown(f"- {bullet}")
 
 
 def _render_single_model_tree_tab(
@@ -158,6 +182,25 @@ def _render_single_model_tree_tab(
                 )
             )
             st.image(png_bytes, use_container_width=True)
+
+            # Penjelasan otomatis berdasarkan struktur aktual pohon yang sedang ditampilkan
+            exp_single = (
+                explain_rf_tree(
+                    model_obj,
+                    feature_names=feature_names,
+                    target_name=target,
+                    tree_idx=tree_idx,
+                    max_depth=max_depth_val,
+                )
+                if is_rf
+                else explain_xgb_tree(
+                    model_obj,
+                    target_name=target,
+                    tree_idx=tree_idx,
+                    max_depth=max_depth_val,
+                )
+            )
+            _render_tree_explanation_box(exp_single, compact=False)
 
             col_dl1, col_dl2 = st.columns(2)
             with col_dl1:
@@ -249,6 +292,27 @@ def _render_single_model_tree_tab(
                             )
                         )
                         st.image(img_b, use_container_width=True)
+                        exp_g = (
+                            explain_rf_tree(
+                                model_obj,
+                                feature_names=feature_names,
+                                target_name=target,
+                                tree_idx=idx,
+                                max_depth=min(max_depth_val or 3, 4),
+                            )
+                            if is_rf
+                            else explain_xgb_tree(
+                                model_obj,
+                                target_name=target,
+                                tree_idx=idx,
+                                max_depth=min(max_depth_val or 3, 4),
+                            )
+                        )
+                        _render_tree_explanation_box(
+                            exp_g,
+                            compact=True,
+                            expander_label=f"Rincian Pohon #{idx + 1}",
+                        )
                     except Exception as err_g:
                         st.warning(f"Gagal merender Pohon #{idx + 1}: {err_g}")
 
@@ -343,6 +407,27 @@ def _render_overview_all_trees_tab(
                         )
                     )
                     st.image(png_b, use_container_width=True)
+                    exp_ov = (
+                        explain_rf_tree(
+                            model_obj,
+                            feature_names=feature_names,
+                            target_name=tgt,
+                            tree_idx=t_idx,
+                            max_depth=int(overview_depth),
+                        )
+                        if is_rf
+                        else explain_xgb_tree(
+                            model_obj,
+                            target_name=tgt,
+                            tree_idx=t_idx,
+                            max_depth=int(overview_depth),
+                        )
+                    )
+                    _render_tree_explanation_box(
+                        exp_ov,
+                        compact=True,
+                        expander_label=f"🔍 Rincian Penjelasan {algo_lbl} ({tgt}) Pohon #{t_idx + 1}",
+                    )
                 except Exception as err:
                     st.warning(f"Gagal merender {algo_lbl} ({tgt}): {err}")
 
@@ -388,6 +473,7 @@ def _render_overview_all_trees_tab(
             height=380,
         )
         st.plotly_chart(fig_root, use_container_width=True, key=f"{key_prefix}_root_freq_chart")
+        st.info(explain_root_split_chart(df_root, dataset_name=dataset_name))
 
 
 def render_decision_tree_page():

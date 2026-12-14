@@ -34,6 +34,30 @@ _BORDER = "#94A3B8"
 _TEXT = "#172B4D"
 _MUTED = "#475569"
 
+_FEATURE_LABELS_ID: Dict[str, Tuple[str, str]] = {
+    "Traffic_Volume": ("Volume Lalu Lintas", "smp/jam"),
+    "Capacity": ("Kapasitas Pendekat", "smp/jam"),
+    "Degree_of_Saturation": ("Derajat Kejenuhan (DS)", "rasio"),
+    "Cycle_Time": ("Waktu Siklus", "detik"),
+    "Effective_Green_Time": ("Waktu Hijau Efektif", "detik"),
+    "Red_Time": ("Waktu Merah", "detik"),
+    "Green_Ratio": ("Rasio Waktu Hijau (g/C)", "rasio"),
+    "Approach_Lanes": ("Jumlah Lajur Pendekat", "lajur"),
+}
+
+
+def _describe_feature(feat_name: str) -> str:
+    """Return human-readable Indonesian label with unit for a feature name."""
+    info = _FEATURE_LABELS_ID.get(feat_name)
+    if info is None:
+        return f"`{feat_name}`"
+    label, unit = info
+    return f"`{feat_name}` ({label}, {unit})"
+
+
+def _target_unit(target_name: str) -> str:
+    return "detik/smp" if "delay" in str(target_name).lower() else "meter"
+
 
 def _unwrap_sklearn_rf(model_obj: Any) -> Any:
     """Return underlying sklearn RandomForestRegressor from wrapper or raw estimator."""
@@ -482,3 +506,226 @@ def compute_tree_structure_fingerprint(
             sample_str = summ.head(20).to_csv(index=False)
             h.update(sample_str.encode("utf-8"))
     return h.hexdigest()[:12]
+
+
+# =============================================================================
+# DATA-DRIVEN TREE & CHART EXPLANATION GENERATORS (READ DIRECTLY FROM MODEL)
+# =============================================================================
+
+def explain_rf_tree(
+    rf_model: Any,
+    feature_names: List[str],
+    target_name: str,
+    tree_idx: int = 0,
+    max_depth: Optional[int] = 3,
+) -> Dict[str, Any]:
+    """Generate an accurate, data-driven Indonesian explanation directly from a single RF tree."""
+    est = _unwrap_sklearn_rf(rf_model)
+    estimators = getattr(est, "estimators_", [])
+    if not estimators or tree_idx < 0 or tree_idx >= len(estimators):
+        raise IndexError(f"Indeks pohon Random Forest ({tree_idx}) tidak valid.")
+
+    dt = estimators[tree_idx]
+    tree_ = dt.tree_
+    unit = _target_unit(target_name)
+    actual_depth = int(tree_.max_depth)
+    n_leaves = int(dt.get_n_leaves())
+    n_nodes = int(tree_.node_count)
+    root_samples = int(tree_.n_node_samples[0])
+    root_val = float(tree_.value[0].ravel()[0])
+    root_mse = float(tree_.impurity[0])
+
+    # Leaf values across the entire tree
+    is_leaf_arr = (tree_.children_left == -1) & (tree_.children_right == -1)
+    leaf_vals = tree_.value[is_leaf_arr].ravel()
+    min_leaf = float(np.min(leaf_vals)) if len(leaf_vals) else root_val
+    max_leaf = float(np.max(leaf_vals)) if len(leaf_vals) else root_val
+
+    root_feat_idx = int(tree_.feature[0])
+    if root_feat_idx >= 0 and root_feat_idx < len(feature_names):
+        root_feat = feature_names[root_feat_idx]
+        root_thresh = float(tree_.threshold[0])
+        left_id = int(tree_.children_left[0])
+        right_id = int(tree_.children_right[0])
+        left_val = float(tree_.value[left_id].ravel()[0])
+        right_val = float(tree_.value[right_id].ravel()[0])
+        left_n = int(tree_.n_node_samples[left_id])
+        right_n = int(tree_.n_node_samples[right_id])
+
+        left_next_idx = int(tree_.feature[left_id])
+        right_next_idx = int(tree_.feature[right_id])
+        left_next = (
+            f"dilanjutkan pemecahan pada `{feature_names[left_next_idx]}`"
+            if 0 <= left_next_idx < len(feature_names)
+            else "langsung menuju daun akhir"
+        )
+        right_next = (
+            f"dilanjutkan pemecahan pada `{feature_names[right_next_idx]}`"
+            if 0 <= right_next_idx < len(feature_names)
+            else "langsung menuju daun akhir"
+        )
+
+        direction_note = (
+            f"nilai `{target_name}` cenderung **lebih tinggi** di sisi kanan (`{right_val:.2f}` vs `{left_val:.2f}` {unit})"
+            if right_val >= left_val
+            else f"nilai `{target_name}` cenderung **lebih tinggi** di sisi kiri (`{left_val:.2f}` vs `{right_val:.2f}` {unit})"
+        )
+
+        short_summary = (
+            f"Pohon #{tree_idx + 1} memulai pemisahan pada {_describe_feature(root_feat)} dengan ambang **`<= {root_thresh:.3f}`** "
+            f"(rata-rata akar `{root_val:.2f}` {unit}, {root_samples} sampel bootstrap). "
+            f"Cabang kiri (`<= {root_thresh:.3f}`, {left_n} sampel) memiliki rata-rata **`{left_val:.2f}` {unit}**, "
+            f"sedangkan cabang kanan (`> {root_thresh:.3f}`, {right_n} sampel) rata-rata **`{right_val:.2f}` {unit}**. "
+            f"Rentang prediksi daun pada pohon ini adalah **`{min_leaf:.2f}` – `{max_leaf:.2f}` {unit}** "
+            f"(kedalaman asli {actual_depth}, {n_leaves} daun)."
+        )
+        detail_bullets = [
+            f"**Akar Keputusan (Root Node):** Fitur paling menentukan di puncak pohon ini adalah {_describe_feature(root_feat)} dengan batas **`<= {root_thresh:.3f}`** (rata-rata target `{root_val:.2f}` {unit}, `squared_error` = `{root_mse:.2f}`, jumlah sampel bootstrap = `{root_samples}`).",
+            f"**Cabang Kiri (Kondisi Terpenuhi: `{root_feat} <= {root_thresh:.3f}`):** Mencakup `{left_n}` sampel dengan rata-rata estimasi `{target_name}` sebesar **`{left_val:.2f}` {unit}**, lalu {left_next}.",
+            f"**Cabang Kanan (Kondisi Tidak Terpenuhi: `{root_feat} > {root_thresh:.3f}`):** Mencakup `{right_n}` sampel dengan rata-rata estimasi `{target_name}` sebesar **`{right_val:.2f}` {unit}**, lalu {right_next}. Secara umum, {direction_note}.",
+            f"**Struktur & Rentang Prediksi Daun:** Pohon memiliki kedalaman total `{actual_depth}` tingkat (`{n_nodes}` node, `{n_leaves}` daun) dengan estimasi `{target_name}` berkisar dari **`{min_leaf:.2f}`** hingga **`{max_leaf:.2f}` {unit}**. Pada Random Forest, prediksi akhir merupakan rata-rata keluaran seluruh pohon ensemble.",
+            "**Cara Membaca Kotak Diagram:** Baris 1 = syarat pemisahan fitur; `squared_error` = galat kuadrat dalam simpul (semakin kecil semakin homogen); `samples` = jumlah data latih di simpul; `value` = estimasi nilai target langsung; warna kotak semakin gelap menandakan nilai `value` semakin besar.",
+        ]
+    else:
+        root_feat = "Leaf"
+        root_thresh = float("nan")
+        short_summary = (
+            f"Pohon #{tree_idx + 1} hanya terdiri dari 1 simpul daun dengan estimasi konstan **`{root_val:.2f}` {unit}** "
+            f"dari `{root_samples}` sampel."
+        )
+        detail_bullets = [short_summary]
+
+    if max_depth is not None and actual_depth > max_depth:
+        detail_bullets.append(
+            f"**Catatan Tampilan:** Diagram ditampilkan hingga kedalaman `{max_depth}` dari kedalaman asli `{actual_depth}` agar teks tetap terbaca jelas (ubah *Max Depth* ke `Penuh` untuk melihat seluruh percabangan)."
+        )
+
+    return {
+        "algorithm": "Random Forest",
+        "target": target_name,
+        "tree_num": tree_idx + 1,
+        "root_feature": root_feat,
+        "root_threshold": root_thresh,
+        "actual_depth": actual_depth,
+        "n_leaves": n_leaves,
+        "min_leaf": min_leaf,
+        "max_leaf": max_leaf,
+        "short_summary": short_summary,
+        "detail_bullets": detail_bullets,
+    }
+
+
+def explain_xgb_tree(
+    xgb_model: Any,
+    target_name: str,
+    tree_idx: int = 0,
+    max_depth: Optional[int] = 4,
+) -> Dict[str, Any]:
+    """Generate an accurate, data-driven Indonesian explanation directly from a single XGBoost boosting tree."""
+    df_all = get_xgb_trees_dataframe(xgb_model)
+    tree_df = df_all[df_all["Tree"] == tree_idx].sort_values("Node")
+    if tree_df.empty:
+        raise IndexError(f"Indeks pohon XGBoost ({tree_idx}) tidak ditemukan.")
+
+    unit = _target_unit(target_name)
+    nodes = {str(r["ID"]): r for _, r in tree_df.iterrows()}
+    root = tree_df.iloc[0]
+    actual_depth = _compute_xgb_tree_depth(tree_df)
+    leaves_df = tree_df[tree_df["Feature"].astype(str) == "Leaf"]
+    internal_df = tree_df[tree_df["Feature"].astype(str) != "Leaf"]
+    n_leaves = int(len(leaves_df))
+    n_nodes = int(len(tree_df))
+    min_leaf = float(leaves_df["Gain"].min()) if not leaves_df.empty else 0.0
+    max_leaf = float(leaves_df["Gain"].max()) if not leaves_df.empty else 0.0
+    total_gain = float(internal_df["Gain"].sum()) if not internal_df.empty else 0.0
+
+    root_feat = str(root["Feature"])
+    if root_feat != "Leaf":
+        root_split = float(root["Split"])
+        root_gain = float(root["Gain"])
+        root_cover = float(root["Cover"])
+        left_row = nodes.get(str(root["Yes"]))
+        right_row = nodes.get(str(root["No"]))
+
+        def _describe_child(child_row: Any) -> str:
+            if child_row is None:
+                return "tidak tersedia"
+            if str(child_row["Feature"]) == "Leaf":
+                return f"langsung ke daun koreksi **`Δŷ = {float(child_row['Gain']):+.4f}` {unit}** (`cover={float(child_row['Cover']):.1f}`)"
+            return (
+                f"berlanjut ke fitur `{child_row['Feature']} < {float(child_row['Split']):.3f}` "
+                f"(`gain={float(child_row['Gain']):.2f}`, `cover={float(child_row['Cover']):.0f}`)"
+            )
+
+        left_desc = _describe_child(left_row)
+        right_desc = _describe_child(right_row)
+
+        short_summary = (
+            f"Pohon Boosting #{tree_idx + 1} memecah data pertama kali pada {_describe_feature(root_feat)} "
+            f"dengan batas **`< {root_split:.3f}`** (`gain = {root_gain:.2f}`, `cover = {root_cover:.0f}`). "
+            f"Bobot koreksi daun (`Δŷ`) pada pohon ini berkisar antara **`{min_leaf:+.4f}`** hingga **`{max_leaf:+.4f}` {unit}** "
+            f"(kedalaman asli {actual_depth}, {n_leaves} daun, total gain `{total_gain:.2f}`)."
+        )
+        detail_bullets = [
+            f"**Akar Percabangan (Root Split):** Pohon boosting ke-{tree_idx + 1} memilih {_describe_feature(root_feat)} pada ambang **`< {root_split:.3f}`** karena menghasilkan penurunan fungsi kerugian terbesar (`gain = {root_gain:.2f}`, `cover = {root_cover:.0f}`).",
+            f"**Cabang Kiri (`Ya: {root_feat} < {root_split:.3f}`):** Jalur ini {left_desc}.",
+            f"**Cabang Kanan (`Tidak: {root_feat} >= {root_split:.3f}`):** Jalur ini {right_desc}.",
+            f"**Makna Daun Koreksi (`Leaf Δŷ`):** Berbeda dari Random Forest yang langsung menampilkan nilai target, setiap daun pada XGBoost adalah **bobot koreksi residu (`Δŷ`)** yang dijumlahkan bertahap dari pohon #1 sampai pohon terakhir. Pada pohon ini, `Δŷ` bernilai antara **`{min_leaf:+.4f}`** (menurunkan prediksi) hingga **`{max_leaf:+.4f}` {unit}** (menaikkan prediksi), dengan `{n_leaves}` daun dan total `gain = {total_gain:.2f}`.",
+            "**Cara Membaca Warna Kotak:** Kotak **biru** = simpul keputusan (`fitur < ambang`, nilai `gain` & `cover`); kotak **hijau/teal** = daun akhir (`Leaf Δŷ` & `cover`); panah biru (`Ya <`) diikuti bila nilai fitur lebih kecil dari ambang, panah oranye (`Tidak >=`) sebaliknya.",
+        ]
+    else:
+        root_split = float("nan")
+        val_leaf = float(root["Gain"])
+        short_summary = (
+            f"Pohon Boosting #{tree_idx + 1} berupa 1 simpul daun dengan bobot koreksi konstan "
+            f"**`Δŷ = {val_leaf:+.4f}` {unit}** (`cover = {float(root['Cover']):.1f}`)."
+        )
+        detail_bullets = [short_summary]
+
+    if max_depth is not None and actual_depth > max_depth:
+        detail_bullets.append(
+            f"**Catatan Tampilan:** Diagram ditampilkan hingga kedalaman `{max_depth}` dari kedalaman asli `{actual_depth}` agar simpul tetap terbaca rapi (pilih *Max Depth* = `Penuh` untuk melihat seluruh cabang)."
+        )
+
+    return {
+        "algorithm": "XGBoost",
+        "target": target_name,
+        "tree_num": tree_idx + 1,
+        "root_feature": root_feat,
+        "root_threshold": root_split,
+        "actual_depth": actual_depth,
+        "n_leaves": n_leaves,
+        "min_leaf": min_leaf,
+        "max_leaf": max_leaf,
+        "total_gain": total_gain,
+        "short_summary": short_summary,
+        "detail_bullets": detail_bullets,
+    }
+
+
+def explain_root_split_chart(df_root: pd.DataFrame, dataset_name: str) -> str:
+    """Generate a data-driven Indonesian explanation of the Root Split frequency bar chart."""
+    if df_root.empty:
+        return "Belum ada data frekuensi fitur akar untuk dianalisis."
+
+    lines = [
+        f"**Penjelasan Grafik Frekuensi Fitur Akar (`{dataset_name}`):** "
+        "Grafik batang di atas menunjukkan fitur fisik yang paling sering dipilih sebagai **simpul akar (percabangan paling atas)** di seluruh pohon ensemble. "
+        "Semakin tinggi batang suatu fitur, semakin kuat pengaruh fitur tersebut sebagai faktor pembeda utama pada dataset yang sedang dianalisis:"
+    ]
+    for model_tgt, grp in df_root.groupby("Model_Target", sort=False):
+        total = int(grp["Jumlah_Pohon"].sum())
+        top_row = grp.sort_values("Jumlah_Pohon", ascending=False).iloc[0]
+        top_feat = str(top_row["Fitur_Akar"])
+        top_cnt = int(top_row["Jumlah_Pohon"])
+        pct = (top_cnt / total * 100.0) if total > 0 else 0.0
+        second_part = ""
+        if len(grp) > 1:
+            sec_row = grp.sort_values("Jumlah_Pohon", ascending=False).iloc[1]
+            sec_pct = (int(sec_row["Jumlah_Pohon"]) / total * 100.0) if total > 0 else 0.0
+            second_part = f", diikuti `{sec_row['Fitur_Akar']}` ({int(sec_row['Jumlah_Pohon'])} pohon / {sec_pct:.1f}%)"
+        lines.append(
+            f"- **{model_tgt}:** Fitur akar paling dominan adalah {_describe_feature(top_feat)} "
+            f"pada **{top_cnt} dari {total} pohon ({pct:.1f}%)**{second_part}."
+        )
+    return "\n".join(lines)

@@ -15,8 +15,8 @@ Format mengacu pada standar [Keep a Changelog](https://keepachangelog.com/id-ID/
 - **Menu 12 (`ui/decision_tree_view.py`, `ui/components.py`, `app.py`) — Diagram Pohon Keputusan:**
   - Terintegrasi langsung dengan `UserSessionWorkspace` lintas Menu 2, 5, 9, dan 10 serta dilengkapi unggah berkas CSV/Excel multi-sheet langsung di dalam Menu 12.
   - Deteksi otomatis perubahan dataset: ketika berkas berlabel baru diunggah, model RF & XGBoost sesi otomatis dilatih ulang in-memory sehingga seluruh diagram pohon, ambang split, grafik frekuensi fitur akar, dan sidik jari pohon berubah menyesuaikan data baru.
-  - Menampilkan **Grid 4 Diagram Sekaligus** (`RF Delay`, `RF Queue_Length`, `XGBoost Delay`, `XGBoost Queue_Length`), **Inspeksi Detail 1 Pohon (`1..N`)**, **Galeri Semua Pohon (4 pohon/halaman)**, aturan teks IF-THEN, tabel ringkasan CSV, dan opsi terpisah untuk meninjau pohon model bawaan sintetis sebagai referensi.
-- **Automated Tests (`tests/test_decision_tree_visualizer.py`):** Menambahkan 10 pengujian baru (total **252 passed, 0 failed, 0 skipped**) yang membuktikan perubahan dinamis pohon antar-dataset (Low/Medium/High), isolasi multiuser, dan 0 mutasi pada `saved_models/`.
+  - Menampilkan **Grid 4 Diagram Sekaligus** (`RF Delay`, `RF Queue_Length`, `XGBoost Delay`, `XGBoost Queue_Length`), **Inspeksi Detail 1 Pohon (`1..N`)**, **Galeri Semua Pohon (4 pohon/halaman)**, **penjelasan otomatis berbasis angka aktual di bawah setiap diagram pohon dan grafik fitur akar** (`explain_rf_tree`, `explain_xgb_tree`, `explain_root_split_chart`), aturan teks IF-THEN, tabel ringkasan CSV, dan opsi terpisah untuk meninjau pohon model bawaan sintetis sebagai referensi.
+- **Automated Tests (`tests/test_decision_tree_visualizer.py`):** Menambahkan 13 pengujian baru (total **255 passed, 0 failed, 0 skipped**) yang membuktikan perubahan dinamis pohon & penjelasannya antar-dataset (Low/Medium/High), isolasi multiuser, dan 0 mutasi pada `saved_models/`.
 
 ---
 

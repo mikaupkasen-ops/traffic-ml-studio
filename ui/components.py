@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # =============================================================================
 APP_VERSION = "v1.6.5"
 CORE_ENGINE_VERSION = "v1.6.5"
-VERIFIED_TEST_COUNT = 252
+VERIFIED_TEST_COUNT = 255
 VERIFIED_TEST_LABEL = f"{VERIFIED_TEST_COUNT} / {VERIFIED_TEST_COUNT} Tests (100%)"
 
 # =============================================================================

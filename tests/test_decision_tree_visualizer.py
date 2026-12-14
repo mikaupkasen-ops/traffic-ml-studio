@@ -21,6 +21,9 @@ from prediction.prediction_engine import TrafficPredictionEngine
 from ui.decision_tree_view import _compute_dataset_signature, render_decision_tree_page
 from visualization.decision_tree_visualizer import (
     compute_tree_structure_fingerprint,
+    explain_rf_tree,
+    explain_root_split_chart,
+    explain_xgb_tree,
     export_all_rf_rules_text,
     export_all_xgb_rules_text,
     export_rf_tree_rules,
@@ -246,3 +249,48 @@ def test_10_saved_models_zero_mutation_during_tree_visualization(pipeline: UserD
         if p.is_file()
     }
     assert before == after
+
+
+def test_11_rf_tree_explanation_matches_actual_tree_and_changes_with_dataset(pipeline: UserDatasetPipeline):
+    ws_low = UserSessionWorkspace()
+    ws_high = UserSessionWorkspace()
+    pipeline.load_into_workspace(ws_low, _make_regime_df(n=60, seed=801, ds_range=(0.20, 0.45), delay_base=8.0), dataset_name="low.xlsx")
+    pipeline.load_into_workspace(ws_high, _make_regime_df(n=60, seed=802, ds_range=(0.90, 1.25), delay_base=120.0), dataset_name="high.xlsx")
+    tr_low = pipeline.run_scenario_a_training(ws_low)
+    tr_high = pipeline.run_scenario_a_training(ws_high)
+
+    exp_low = explain_rf_tree(tr_low.models[("random_forest", "Delay")], tr_low.feature_names, target_name="Delay", tree_idx=0, max_depth=3)
+    exp_high = explain_rf_tree(tr_high.models[("random_forest", "Delay")], tr_high.feature_names, target_name="Delay", tree_idx=0, max_depth=3)
+
+    assert exp_low["root_feature"] in exp_low["short_summary"]
+    assert "detik/smp" in exp_low["short_summary"]
+    assert len(exp_low["detail_bullets"]) >= 4
+    assert exp_low["short_summary"] != exp_high["short_summary"]
+    assert exp_low["max_leaf"] < exp_high["min_leaf"]
+
+
+def test_12_xgb_tree_explanation_matches_actual_tree_and_explains_delta_y(pipeline: UserDatasetPipeline):
+    ws = UserSessionWorkspace()
+    pipeline.load_into_workspace(ws, _make_regime_df(n=60, seed=803, ds_range=(0.55, 0.85), delay_base=35.0), dataset_name="med_xgb.xlsx")
+    tr = pipeline.run_scenario_a_training(ws)
+
+    exp_q = explain_xgb_tree(tr.models[("xgboost", "Queue_Length")], target_name="Queue_Length", tree_idx=0, max_depth=3)
+    assert exp_q["algorithm"] == "XGBoost"
+    assert exp_q["root_feature"] in exp_q["short_summary"]
+    assert "Δŷ" in exp_q["short_summary"]
+    assert "meter" in exp_q["short_summary"]
+    assert len(exp_q["detail_bullets"]) >= 4
+
+
+def test_13_root_split_chart_explanation_identifies_dominant_features():
+    df_root = pd.DataFrame([
+        {"Fitur_Akar": "Degree_of_Saturation", "Jumlah_Pohon": 140, "Model_Target": "RF — Delay"},
+        {"Fitur_Akar": "Red_Time", "Jumlah_Pohon": 60, "Model_Target": "RF — Delay"},
+        {"Fitur_Akar": "Traffic_Volume", "Jumlah_Pohon": 120, "Model_Target": "XGB — Queue_Length"},
+        {"Fitur_Akar": "Degree_of_Saturation", "Jumlah_Pohon": 80, "Model_Target": "XGB — Queue_Length"},
+    ])
+    txt = explain_root_split_chart(df_root, dataset_name="uji_kupang.xlsx")
+    assert "uji_kupang.xlsx" in txt
+    assert "Degree_of_Saturation" in txt and "70.0%" in txt
+    assert "Traffic_Volume" in txt and "60.0%" in txt
+
