@@ -79,9 +79,10 @@ def _render_tree_explanation_box(
     compact: bool = False,
     expander_label: Optional[str] = None,
 ) -> None:
-    """Render a data-driven explanation card directly beneath a rendered decision tree diagram."""
+    """Render a calm, easy-to-read data-driven explanation card beneath a rendered tree diagram."""
     if compact:
-        st.info(f"📖 **Penjelasan Diagram:** {exp['short_summary']}")
+        with st.container(border=True):
+            st.markdown(f"**Penjelasan Diagram:** {exp['short_summary']}")
         if expander_label:
             with st.expander(expander_label, expanded=False):
                 for bullet in exp.get("detail_bullets", []):
@@ -90,9 +91,10 @@ def _render_tree_explanation_box(
         st.markdown(
             f"##### 📖 Penjelasan Diagram — {exp['algorithm']} (`{exp['target']}`) • Pohon #{exp['tree_num']}"
         )
-        st.info(exp["short_summary"])
-        for bullet in exp.get("detail_bullets", []):
-            st.markdown(f"- {bullet}")
+        with st.container(border=True):
+            st.markdown(exp["short_summary"])
+            for bullet in exp.get("detail_bullets", []):
+                st.markdown(f"- {bullet}")
 
 
 def _render_single_model_tree_tab(
@@ -473,7 +475,8 @@ def _render_overview_all_trees_tab(
             height=380,
         )
         st.plotly_chart(fig_root, use_container_width=True, key=f"{key_prefix}_root_freq_chart")
-        st.info(explain_root_split_chart(df_root, dataset_name=dataset_name))
+        with st.container(border=True):
+            st.markdown(explain_root_split_chart(df_root, dataset_name=dataset_name))
 
 
 def render_decision_tree_page():

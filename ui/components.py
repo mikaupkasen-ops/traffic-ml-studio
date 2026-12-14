@@ -33,11 +33,11 @@ COLOR_NAVY = "#142D4E"
 COLOR_BLUE_PRIMARY = "#2563EB"
 COLOR_BLUE_SECONDARY = "#3B82F6"
 COLOR_TEAL = "#0F9D91"
-COLOR_BG = "#F4F7FB"
+COLOR_BG = "#F8FAFC"
 COLOR_SURFACE = "#FFFFFF"
 COLOR_TEXT_PRIMARY = "#172B4D"
 COLOR_TEXT_SECONDARY = "#64748B"
-COLOR_BORDER = "#E2E8F0"
+COLOR_BORDER = "#E5E7EB"
 COLOR_SUCCESS = "#16A34A"
 COLOR_WARNING = "#D97706"
 COLOR_DANGER = "#DC2626"
@@ -90,39 +90,127 @@ def apply_custom_css():
             background-color: {COLOR_BG};
         }}
 
-        /* Header & Breadcrumb Container */
+        /* Header & Breadcrumb Container — Calm & Minimalist */
         .traffic-header-box {{
             background: {COLOR_SURFACE};
             border: 1px solid {COLOR_BORDER};
             border-radius: 12px;
-            padding: 20px 24px;
-            margin-bottom: 20px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            padding: 18px 22px;
+            margin-bottom: 14px;
         }}
 
         .traffic-breadcrumb {{
-            font-size: 0.72rem;
-            font-weight: 700;
+            font-size: 0.7rem;
+            font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: {COLOR_BLUE_PRIMARY};
+            letter-spacing: 0.7px;
+            color: {COLOR_TEXT_SECONDARY};
             margin-bottom: 4px;
         }}
 
         .traffic-header-title {{
-            font-size: 1.55rem;
+            font-size: 1.42rem;
             font-weight: 700;
             color: {COLOR_NAVY};
             margin: 0;
             line-height: 1.25;
-            letter-spacing: -0.3px;
+            letter-spacing: -0.25px;
         }}
 
         .traffic-header-desc {{
             font-size: 0.88rem;
             color: {COLOR_TEXT_SECONDARY};
             margin: 6px 0 0 0;
+            line-height: 1.5;
+            max-width: 78ch;
+        }}
+
+        /* Subtle single-line academic disclaimer strip */
+        .traffic-disclaimer-strip {{
+            background: #F1F5F9;
+            border: 1px solid {COLOR_BORDER};
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 0.8rem;
+            color: {COLOR_TEXT_SECONDARY};
+            margin-bottom: 16px;
             line-height: 1.45;
+        }}
+
+        /* Calm explanation box beneath diagrams */
+        .traffic-explanation-card {{
+            background: #F8FAFC;
+            border: 1px solid {COLOR_BORDER};
+            border-left: 3px solid {COLOR_BLUE_PRIMARY};
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 0.84rem;
+            color: #334155;
+            line-height: 1.55;
+            margin: 8px 0 12px 0;
+        }}
+
+        /* Guided quick-start step card */
+        .traffic-step-card {{
+            background: {COLOR_SURFACE};
+            border: 1px solid {COLOR_BORDER};
+            border-radius: 10px;
+            padding: 16px 18px;
+            min-height: 118px;
+            margin-bottom: 8px;
+        }}
+
+        .traffic-step-num {{
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: {COLOR_BLUE_PRIMARY};
+            margin-bottom: 4px;
+        }}
+
+        .traffic-step-title {{
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: {COLOR_NAVY};
+            margin-bottom: 4px;
+        }}
+
+        .traffic-step-desc {{
+            font-size: 0.82rem;
+            color: {COLOR_TEXT_SECONDARY};
+            line-height: 1.45;
+        }}
+
+        /* Clean sidebar navigation buttons */
+        section[data-testid="stSidebar"] button[kind="secondary"] {{
+            text-align: left !important;
+            justify-content: flex-start !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            color: {COLOR_TEXT_PRIMARY} !important;
+            font-weight: 500 !important;
+            font-size: 0.86rem !important;
+            padding: 0.42rem 0.75rem !important;
+            border-radius: 8px !important;
+        }}
+
+        section[data-testid="stSidebar"] button[kind="secondary"]:hover {{
+            background: #F1F5F9 !important;
+            border-color: {COLOR_BORDER} !important;
+        }}
+
+        section[data-testid="stSidebar"] button[kind="primary"] {{
+            text-align: left !important;
+            justify-content: flex-start !important;
+            background-color: #EFF6FF !important;
+            border: 1px solid #BFDBFE !important;
+            color: #1D4ED8 !important;
+            font-weight: 600 !important;
+            font-size: 0.86rem !important;
+            padding: 0.42rem 0.75rem !important;
+            border-radius: 8px !important;
+            box-shadow: none !important;
         }}
 
         /* Reusable Card */
@@ -394,29 +482,28 @@ def render_page_header(
     description: str,
     badges: Optional[Any] = None,
 ):
-    """Render a unified, professional and compact page header."""
+    """Render a calm, minimalist, and uncluttered page header."""
     caller_info = f"Menu {menu_number} - {title}"
     valid_badges = validate_badges(badges, caller_name=caller_info)
 
+    # Tampilkan maksimal 2 tag halus agar kepala halaman tetap tenang dan tidak ramai
     badge_spans = []
-    for text, bg_color, text_color in valid_badges:
+    for text, _, _ in valid_badges[:2]:
         badge_spans.append(
-            f"<span style='background:{bg_color}; color:{text_color}; font-size:0.72rem; "
-            f"font-weight:600; padding:3px 10px; border-radius:12px; margin-left:6px;'>{text}</span>"
+            f"<span style='background:#F1F5F9; color:#475569; font-size:0.72rem; "
+            f"font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid #E2E8F0;'>{text}</span>"
         )
     badges_html = "".join(badge_spans)
 
     header_html = (
         f'<div class="traffic-header-box">'
-        f'<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">'
+        f'<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">'
         f'<div>'
         f'<div class="traffic-breadcrumb">TRAFFIC ML STUDIO › {category.upper()}</div>'
         f'<h1 class="traffic-header-title">{menu_number}. {title}</h1>'
         f'<p class="traffic-header-desc">{description}</p>'
         f'</div>'
-        f'<div style="display:flex; align-items:center; gap:6px; margin-top:2px;">'
-        f'<span style="background:#F1F5F9; color:#475569; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #CBD5E1;">{APP_VERSION} Studio</span>'
-        f'<span style="background:#F0FDF4; color:#166534; font-size:0.75rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid #BBF7D0;">● {VERIFIED_TEST_COUNT} Tests Passing</span>'
+        f'<div style="display:flex; align-items:center; gap:6px; margin-top:4px;">'
         f'{badges_html}'
         f'</div>'
         f'</div>'
@@ -558,83 +645,108 @@ def render_header():
 
 
 def render_disclaimer_banner():
-    """Render compact academic integrity and data source note."""
+    """Render a calm, single-line scientific integrity note without cluttering the viewport."""
     banner_html = textwrap.dedent("""
-        <div class="traffic-callout-info">
-            <b>Catatan Integritas Ilmiah & Batasan Rekayasa:</b>
-            Model saat ini dilatih dan dievaluasi menggunakan <b>dataset simulasi sintetis</b> (<code>dataset/dummy_traffic.csv</code>, Webster uniform delay modifikasi & model antrean Akcelik).
-            Hasil estimasi komputasi ditujukan untuk perbandingan analitis performa algoritma Machine Learning dan memerlukan kalibrasi survei empiris sebelum implementasi lapangan di Kota Kupang.
+        <div class="traffic-disclaimer-strip">
+            ℹ️ <b>Catatan Ilmiah:</b> Model bawaan menggunakan data simulasi sintetis (<code>dummy_traffic.csv</code>, Webster & Akcelik) — bukan validasi empiris lapangan. Unggah dataset Anda sendiri untuk melatih dan mengevaluasi model secara terpisah di sesi Anda.
         </div>
     """).strip()
     st.markdown(banner_html, unsafe_allow_html=True)
 
 
+# Guided 2-group navigation registry (keeps all 12 menus accessible without overwhelming newcomers)
+PRIMARY_MENU_ITEMS: List[Tuple[str, str]] = [
+    ("1. Gambaran Umum", "🏠 Beranda"),
+    ("2. Penjelajah Kumpulan Data", "📂 Unggah & Cek Data"),
+    ("9. Prediksi Batch & Riwayat", "⚡ Latih & Prediksi Data"),
+    ("12. Diagram Pohon Keputusan", "🌳 Pohon Keputusan"),
+    ("5. Evaluasi Model", "📊 Evaluasi Akurasi"),
+    ("10. Laporan Ekspor", "📥 Unduh Laporan"),
+]
+
+ADVANCED_MENU_ITEMS: List[Tuple[str, str]] = [
+    ("3. Prediksi Lalu Lintas", "🔮 Prediksi 1 Simpang"),
+    ("4. Perbandingan Model", "⚖️ Bandingkan RF vs XGB"),
+    ("6. Penyetelan Hyperparameter", "🎛️ Tuning Parameter"),
+    ("7. Optimasi Sinyal", "🚦 Optimasi Lampu Hijau"),
+    ("8. Garis Depan Pareto", "📈 Kurva Pareto"),
+    ("11. Simulasi Lalu Lintas SUMO", "🚗 Simulasi 3D & 2D"),
+]
+
+
+def navigate_to_page(page_id: str) -> None:
+    """Programmatically navigate to any menu page (used by Beranda quick-start buttons)."""
+    st.session_state["active_page"] = page_id
+
+
 def render_sidebar() -> str:
-    """Render professional Modern Traffic Analytics sidebar navigation."""
+    """Render calm, beginner-friendly 2-group sidebar navigation keeping all 12 menus accessible."""
+    if "active_page" not in st.session_state or not st.session_state["active_page"]:
+        st.session_state["active_page"] = "1. Gambaran Umum"
+
+    active_page: str = st.session_state["active_page"]
+    advanced_ids = {pid for pid, _ in ADVANCED_MENU_ITEMS}
+
     with st.sidebar:
         header_html = textwrap.dedent(f"""
-            <div style="padding: 4px 0 14px 0; border-bottom: 1px solid {COLOR_BORDER}; margin-bottom: 14px;">
+            <div style="padding: 2px 0 12px 0; border-bottom: 1px solid {COLOR_BORDER}; margin-bottom: 12px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="background:{COLOR_NAVY}; color:white; width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
+                    <div style="background:{COLOR_NAVY}; color:white; width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:1.15rem;">
                         🚦
                     </div>
                     <div>
-                        <div style="font-size:1.05rem; font-weight:700; color:{COLOR_NAVY}; line-height:1.2;">Traffic ML Studio</div>
-                        <div style="font-size:0.72rem; color:{COLOR_TEXT_SECONDARY}; font-weight:500;">Simpang Bersinyal Perkotaan</div>
+                        <div style="font-size:1.0rem; font-weight:700; color:{COLOR_NAVY}; line-height:1.2;">Traffic ML Studio</div>
+                        <div style="font-size:0.72rem; color:{COLOR_TEXT_SECONDARY};">Analisis Simpang Bersinyal</div>
                     </div>
                 </div>
             </div>
         """).strip()
         st.markdown(header_html, unsafe_allow_html=True)
 
-        nav_title_html = textwrap.dedent(f"""
-            <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:{COLOR_TEXT_SECONDARY}; margin:6px 0 8px 2px;">
-                Navigasi Analitik
-            </div>
-        """).strip()
-        st.markdown(nav_title_html, unsafe_allow_html=True)
-
-        menu_options = [
-            "1. Gambaran Umum",
-            "2. Penjelajah Kumpulan Data",
-            "3. Prediksi Lalu Lintas",
-            "4. Perbandingan Model",
-            "5. Evaluasi Model",
-            "6. Penyetelan Hyperparameter",
-            "7. Optimasi Sinyal",
-            "8. Garis Depan Pareto",
-            "9. Prediksi Batch & Riwayat",
-            "10. Laporan Ekspor",
-            "11. Simulasi Lalu Lintas SUMO",
-            "12. Diagram Pohon Keputusan",
-        ]
-
-        selected_page = st.radio(
-            "Pilih Halaman:",
-            menu_options,
-            index=0,
-            label_visibility="collapsed",
+        st.markdown(
+            f"<div style='font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:{COLOR_TEXT_SECONDARY}; margin:2px 0 6px 2px;'>Menu Utama</div>",
+            unsafe_allow_html=True,
         )
 
-        st.markdown(f"<div style='border-top:1px solid {COLOR_BORDER}; margin:16px 0 12px 0;'></div>", unsafe_allow_html=True)
+        for page_id, friendly_label in PRIMARY_MENU_ITEMS:
+            is_active = active_page == page_id
+            if st.button(
+                friendly_label,
+                key=f"nav_btn_{page_id}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                if active_page != page_id:
+                    st.session_state["active_page"] = page_id
+                    st.rerun()
 
-        # Compact Backend Status Card
-        status_card_html = textwrap.dedent(f"""
-            <div style="background:#F8FAFC; border:1px solid {COLOR_BORDER}; border-radius:8px; padding:10px 12px; font-size:0.75rem;">
-                <div style="font-weight:700; color:{COLOR_NAVY}; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-                    <span style="color:{COLOR_SUCCESS};">●</span> Status Sistem Backend
-                </div>
-                <div style="color:{COLOR_TEXT_SECONDARY}; line-height:1.5;">
-                    Core Engine: <b>{CORE_ENGINE_VERSION}</b><br>
-                    Dashboard UI: <b>{APP_VERSION} Studio</b><br>
-                    Pengujian: <b style="color:{COLOR_SUCCESS};">{VERIFIED_TEST_LABEL}</b><br>
-                    Lokasi Studi: <b>Kota Kupang, NTT</b>
-                </div>
+        st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
+
+        with st.expander("Fitur Lanjutan & Simulasi", expanded=(active_page in advanced_ids)):
+            for page_id, friendly_label in ADVANCED_MENU_ITEMS:
+                is_active = active_page == page_id
+                if st.button(
+                    friendly_label,
+                    key=f"nav_btn_{page_id}",
+                    type="primary" if is_active else "secondary",
+                    use_container_width=True,
+                ):
+                    if active_page != page_id:
+                        st.session_state["active_page"] = page_id
+                        st.rerun()
+
+        st.markdown(f"<div style='border-top:1px solid {COLOR_BORDER}; margin:14px 0 10px 0;'></div>", unsafe_allow_html=True)
+
+        # Ringkasan versi minimal di bagian bawah sidebar
+        footer_html = textwrap.dedent(f"""
+            <div style="font-size:0.73rem; color:{COLOR_TEXT_SECONDARY}; line-height:1.55; padding:0 2px;">
+                <span style="color:{COLOR_SUCCESS};">●</span> <b>{APP_VERSION} Studio</b> • {VERIFIED_TEST_COUNT} Tests<br>
+                Studi: Kota Kupang, NTT
             </div>
         """).strip()
-        st.markdown(status_card_html, unsafe_allow_html=True)
+        st.markdown(footer_html, unsafe_allow_html=True)
 
-    return selected_page
+    return st.session_state["active_page"]
 
 
 def render_stage2_placeholder(page_title: str, description: str, planned_features: List[str]):
