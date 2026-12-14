@@ -19,6 +19,7 @@ from ui.pareto_front_view import render_pareto_front_page
 from ui.batch_prediction_view import render_batch_prediction_page
 from ui.export_report_view import render_export_report_page
 from ui.simulation_view import render_simulation_page
+from ui.decision_tree_view import render_decision_tree_page
 
 
 # Page configuration
@@ -71,6 +72,9 @@ def main():
 
     elif selected_page.startswith("11.") or "Simulasi" in selected_page or "SUMO" in selected_page:
         render_simulation_page()
+
+    elif selected_page.startswith("12.") or "Pohon Keputusan" in selected_page or "Decision Tree" in selected_page:
+        render_decision_tree_page()
 
 
 if __name__ == "__main__":

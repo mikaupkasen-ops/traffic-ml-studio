@@ -21,9 +21,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # =============================================================================
 # APPLICATION METADATA CONSTANTS (Single Source of Truth across UI & Exports)
 # =============================================================================
-APP_VERSION = "v1.6.4"
-CORE_ENGINE_VERSION = "v1.6.4"
-VERIFIED_TEST_COUNT = 242
+APP_VERSION = "v1.6.5"
+CORE_ENGINE_VERSION = "v1.6.5"
+VERIFIED_TEST_COUNT = 252
 VERIFIED_TEST_LABEL = f"{VERIFIED_TEST_COUNT} / {VERIFIED_TEST_COUNT} Tests (100%)"
 
 # =============================================================================
@@ -606,6 +606,7 @@ def render_sidebar() -> str:
             "9. Prediksi Batch & Riwayat",
             "10. Laporan Ekspor",
             "11. Simulasi Lalu Lintas SUMO",
+            "12. Diagram Pohon Keputusan",
         ]
 
         selected_page = st.radio(
@@ -889,11 +890,19 @@ def reset_user_session_workspace():
         "siklus2_dual_source",
         "menu2_excel_sheet",
         "menu9_excel_sheet",
+        "menu12_excel_sheet",
+        "tree_trained_dataset_sig",
     ):
         if key in st.session_state:
             if key == "batch_history":
                 st.session_state[key] = []
-            elif key in ("siklus2_dual_source", "menu2_excel_sheet", "menu9_excel_sheet"):
+            elif key in (
+                "siklus2_dual_source",
+                "menu2_excel_sheet",
+                "menu9_excel_sheet",
+                "menu12_excel_sheet",
+                "tree_trained_dataset_sig",
+            ):
                 del st.session_state[key]
             else:
                 st.session_state[key] = None

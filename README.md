@@ -69,7 +69,7 @@ traffic-ml-studio/
 
 ---
 
-## 4. Fitur Utama (11 Menu Dashboard)
+## 4. Fitur Utama (12 Menu Dashboard)
 
 1. **Gambaran Umum (*Overview*):** Ringkasan metodologi, inventaris dataset, dan katalog model terlatih.
 2. **Penjelajah Kumpulan Data (*Dataset Explorer*):** Unggah dataset sekali (CSV koma/titik koma & Excel XLSX), inspeksi kualitas data, *missing values*, statistik deskriptif, histogram Plotly, **pemetaan kolom manual & konfirmasi ambiguitas**, pratinjau laporan pembersihan (`DatasetCleaningReport`), deteksi Skenario A/B/C, serta penyimpanan ke `UserSessionWorkspace` sesi aktif.
@@ -82,6 +82,7 @@ traffic-ml-studio/
 9. **Prediksi Batch & Riwayat (*Batch Prediction*):** Membaca otomatis dataset dari Menu 2 (tanpa unggah ulang) untuk menjalankan **Skenario A** (Training & Evaluasi RF vs XGBoost in-memory anti-leakage), **Skenario B** (Dual Inference RF vs XGBoost berdampingan memakai model bawaan atau model sesi terlatih), dan **Skenario C** (panduan perbaikan skema) beserta riwayat sesi terisolasi.
 10. **Laporan Ekspor & Artefak (*Export Report*):** Pusat pengunduhan **Hasil Sesi Pengguna** (Laporan Markdown `.md`, Workbook Excel multi-sheet `.xlsx`, dan CSV terpisah) yang terpisah jelas dari dokumen laporan & artefak penelitian sintetis bawaan.
 11. **Simulasi Lalu Lintas SUMO (*Traffic Simulation*):** Mikrosimulasi pergerakan kendaraan 4-pendekat berbasis mesin kinematik internal dengan visualisasi **3D Three.js** (orbit 360°, preset kamera) dan **2D Plotly**.
+12. **Diagram Pohon Keputusan (*Decision Tree Visualizer*):** Menampilkan seluruh diagram pohon keputusan **Random Forest** dan **XGBoost** (target `Delay` & `Queue_Length`) secara dinamis mengikuti dataset yang diunggah pengguna — mencakup tampilan serentak 4 model, inspeksi detail tiap pohon (`1..N`), galeri seluruh pohon per halaman, grafik frekuensi fitur akar, aturan teks IF-THEN (`.TXT`), ringkasan `.CSV`, unduh gambar `.PNG`, dan sidik jari struktur pohon yang berubah setiap kali berkas baru diunggah.
 
 ---
 

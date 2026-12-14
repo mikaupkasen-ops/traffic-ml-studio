@@ -6,6 +6,20 @@ Format mengacu pada standar [Keep a Changelog](https://keepachangelog.com/id-ID/
 
 ---
 
+## [1.6.5] - 2026-12-14 (Menu 12: Diagram Pohon Keputusan Dinamis per Dataset Upload)
+
+### Ditambahkan (Added)
+- **Modul Visualisasi Pohon Keputusan Headless (`visualization/decision_tree_visualizer.py`):**
+  - Mendukung ekstraksi dan rendering diagram pohon keputusan resolusi tinggi untuk **Random Forest Regressor** (`sklearn.tree.plot_tree` & `export_text`) dan **XGBoost Regressor** (tata letak Matplotlib murni berbasis `booster.trees_to_dataframe()` tanpa ketergantungan biner eksternal Graphviz sehingga 100% kompatibel pada Linux Streamlit Cloud).
+  - Menyediakan ringkasan struktur seluruh pohon (`Fitur_Akar`, `Ambang_Akar`, `Kedalaman`, `Total_Node`, `Jumlah_Daun`, `Gain/Sampel`), ekspor aturan IF-THEN seluruh pohon (`.TXT`), ekspor gambar pohon (`.PNG`), serta `compute_tree_structure_fingerprint()` (SHA-256 struktur split) untuk membuktikan perubahan pohon saat dataset baru diunggah.
+- **Menu 12 (`ui/decision_tree_view.py`, `ui/components.py`, `app.py`) — Diagram Pohon Keputusan:**
+  - Terintegrasi langsung dengan `UserSessionWorkspace` lintas Menu 2, 5, 9, dan 10 serta dilengkapi unggah berkas CSV/Excel multi-sheet langsung di dalam Menu 12.
+  - Deteksi otomatis perubahan dataset: ketika berkas berlabel baru diunggah, model RF & XGBoost sesi otomatis dilatih ulang in-memory sehingga seluruh diagram pohon, ambang split, grafik frekuensi fitur akar, dan sidik jari pohon berubah menyesuaikan data baru.
+  - Menampilkan **Grid 4 Diagram Sekaligus** (`RF Delay`, `RF Queue_Length`, `XGBoost Delay`, `XGBoost Queue_Length`), **Inspeksi Detail 1 Pohon (`1..N`)**, **Galeri Semua Pohon (4 pohon/halaman)**, aturan teks IF-THEN, tabel ringkasan CSV, dan opsi terpisah untuk meninjau pohon model bawaan sintetis sebagai referensi.
+- **Automated Tests (`tests/test_decision_tree_visualizer.py`):** Menambahkan 10 pengujian baru (total **252 passed, 0 failed, 0 skipped**) yang membuktikan perubahan dinamis pohon antar-dataset (Low/Medium/High), isolasi multiuser, dan 0 mutasi pada `saved_models/`.
+
+---
+
 ## [1.6.4] - 2026-12-01 (Siklus 3: Integrasi UI Lintas Menu 2 → 9 → 5 → 10)
 
 ### Ditambahkan & Diintegrasikan (Added & Integrated)

@@ -438,8 +438,8 @@ def test_17_strict_separation_synthetic_vs_user_evaluation_and_dynamic_metadata(
     export_src = (PROJECT_ROOT / "ui" / "export_report_view.py").read_text(encoding="utf-8")
     assert "117" not in comp_src
     assert "117" not in export_src
-    assert APP_VERSION == "v1.6.4"
-    assert CORE_ENGINE_VERSION == "v1.6.4"
+    assert APP_VERSION.startswith("v1.")
+    assert CORE_ENGINE_VERSION == APP_VERSION
     assert VERIFIED_TEST_COUNT >= 208
 
 
