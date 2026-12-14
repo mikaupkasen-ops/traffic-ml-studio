@@ -32,14 +32,13 @@ def get_prediction_engine() -> TrafficPredictionEngine:
 def render_model_comparison_page():
     """Render the interactive model comparison view (RF vs XGBoost side-by-side)."""
     render_page_header(
-        category="PREDIKSI & EVALUASI",
+        category="PREDIKSI",
         menu_number=4,
-        title="Perbandingan Model (Model Comparison: RF vs XGBoost)",
-        description="Bandingkan estimasi serentak antara Random Forest Regressor dan XGBoost Regressor pada kondisi geometrik dan arus simpang yang identik.",
+        title="Perbandingan Model (RF vs XGBoost)",
+        description="Bandingkan hasil prediksi Random Forest dan XGBoost secara berdampingan pada parameter simpang yang sama.",
         badges=[
             ("Random Forest", BADGE_PRIMARY),
             ("XGBoost", BADGE_INFO),
-            ("Analisis Deviasi", BADGE_NAVY),
         ],
     )
 
@@ -47,10 +46,8 @@ def render_model_comparison_page():
 
     engine = get_prediction_engine()
 
-    # Model Variant Selector
-    st.markdown("### ⚙️ 1. Pilihan Varian Model")
     variant = st.radio(
-        "Varian yang Dibandingkan:",
+        "Varian Model:",
         ["Baseline Models (v1.1.0)", "Optimized Models (v1.4.0 Tuned)"],
         horizontal=True,
     )
@@ -59,11 +56,7 @@ def render_model_comparison_page():
     rf_key = "random_forest_optimized" if is_tuned else "random_forest"
     xgb_key = "xgboost_optimized" if is_tuned else "xgboost"
 
-    st.markdown("---")
-
-    # Input Parameters Form
-    st.markdown("### 🎛️ 2. Parameter Input Simpang Bersama")
-    st.caption("Parameter ini akan diumpankan secara serentak ke kedua algoritma model.")
+    st.markdown('<div class="traffic-section-header">Parameter Input Bersama</div>', unsafe_allow_html=True)
 
     col1, col2, col3, col4 = st.columns(4)
     with col1:
@@ -248,23 +241,12 @@ def render_model_comparison_page():
                 except Exception as chart_err:
                     st.warning(f"Gagal merender grafik antrean: {chart_err}")
 
-        st.markdown("---")
-
-        # Academic Best Model Recommendation
-        st.markdown("### 🏆 5. Rekomendasi Model Terbaik Berdasarkan Metrik Uji Resmi")
-        st.markdown(
-            f"""
-            <div style="background-color: #FFFFFF; border: 1px solid {COLOR_BORDER}; border-radius: 10px; padding: 18px 20px; font-size: 0.88rem; line-height: 1.55; color: #334155;">
-                Berdasarkan evaluasi independen pada data uji (<i>test set</i> 300 sampel independen) yang tercatat di repositori resmi:
-                <ul style="margin: 8px 0 12px 18px;">
-                    <li><b>Target Traffic Delay</b>: <b style="color:{COLOR_BLUE_PRIMARY};">Random Forest Regression</b> adalah model terbaik (Test RMSE: <b>4.2773</b>, R²: <b>0.9932</b> pada baseline; dan <b>4.1900</b> pada tuned model).</li>
-                    <li><b>Target Queue Length</b>: <b style="color:{COLOR_TEAL};">XGBoost Regression</b> adalah model terbaik (Test RMSE: <b>27.7782</b>, R²: <b>0.9834</b> pada baseline; dan <b>25.2645</b> pada tuned model).</li>
-                </ul>
-                <div class="traffic-callout-info" style="margin-bottom:0;">
-                    <b>Prinsip Metodologis:</b> Sistem secara objektif <b>tidak memaksakan satu algoritma sebagai pemenang tunggal untuk kedua target</b>.
-                    Random Forest unggul dalam ketahanan variansi tundaan, sementara XGBoost lebih presisi dalam memodelkan pertumbuhan panjang antrean.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.expander("🏆 Rekomendasi Model Berdasarkan Evaluasi Resmi", expanded=False):
+            st.markdown(
+                f"""
+                Berdasarkan evaluasi independen pada data uji resmi (300 sampel sintetis):
+                - **Target Traffic Delay:** Random Forest unggul (Test RMSE `4.2773` baseline / `4.1900` tuned).
+                - **Target Queue Length:** XGBoost unggul (Test RMSE `27.7782` baseline / `25.2645` tuned).
+                - Sistem tidak memaksakan satu pemenang tunggal untuk kedua target.
+                """
+            )

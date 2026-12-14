@@ -27,8 +27,8 @@ def render_pareto_front_page():
     render_page_header(
         category="OPTIMASI",
         menu_number=8,
-        title="Garis Depan Pareto (Pareto Front)",
-        description="Eksplorasi trade-off multi-kriteria antara minimasi Traffic Delay ($s$) dan Aggregate Queue Length ($m$). Himpunan Pareto merepresentasikan solusi tak terdominasi (*non-dominated*).",
+        title="Garis Depan Pareto",
+        description="Eksplorasi kompromi antara Tundaan (detik) dan Panjang Antrean (meter) untuk memilih rencana sinyal terbaik.",
         badges=[
             ("Multi-Objektif", BADGE_INFO),
             ("Solusi Tak Terdominasi", BADGE_SUCCESS),
@@ -42,10 +42,10 @@ def render_pareto_front_page():
     last_opt = st.session_state.get("last_signal_opt_result")
     if last_opt is not None:
         df_candidates = last_opt["candidates_df"]
-        st.info("Menampilkan hasil kandidat optimasi dari sesi simulasi interaktif terkini.", icon="ℹ️")
+        st.caption("Sumber kandidat: hasil simulasi interaktif terbaru dari Menu 7.")
     else:
         df_candidates = load_artifact_df("results/optimization/traffic_signal/candidate_results.csv")
-        st.info("Menampilkan kandidat optimasi resmi dari artefak tersimpan: `results/optimization/traffic_signal/candidate_results.csv`", icon="📁")
+        st.caption("Sumber kandidat: arsip resmi (`results/optimization/traffic_signal/candidate_results.csv`).")
 
     if df_candidates is None or df_candidates.empty:
         st.warning("Data kandidat optimasi belum tersedia. Silakan jalankan simulasi pada Menu 7 terlebih dahulu.")
@@ -168,35 +168,16 @@ def render_pareto_front_page():
         st.warning(f"Gagal merender grafik trade-off Pareto: {chart_err}")
 
     # 2. Tabel Himpunan Solusi Pareto Optimal
-    st.markdown('<div class="traffic-section-header">2. Himpunan Solusi Tak Terdominasi (Pareto Optimal Solutions)</div>', unsafe_allow_html=True)
-    st.caption("Seluruh konfigurasi waktu hijau di bawah ini tidak saling mendominasi secara kriteria Delay vs Queue Length.")
+    with st.expander(f"📋 Tabel Himpunan Solusi Pareto Optimal ({len(df_pareto)} solusi)", expanded=True):
+        st.caption("Konfigurasi waktu hijau berikut tidak saling mendominasi pada kriteria Delay dan Queue Length.")
+        cols_to_show = [c for c in ["Phase_Greens", "Intersection_Delay", "Intersection_Queue", "Composite_Score", "Any_Oversaturated", "Any_Extrapolated"] if c in df_pareto.columns]
+        st.dataframe(df_pareto[cols_to_show], use_container_width=True, hide_index=True)
 
-    cols_to_show = [c for c in ["Phase_Greens", "Intersection_Delay", "Intersection_Queue", "Composite_Score", "Any_Oversaturated", "Any_Extrapolated"] if c in df_pareto.columns]
-    st.dataframe(df_pareto[cols_to_show], use_container_width=True, hide_index=True)
-
-    # 3. Penjelasan Akademik Konsep Multi-Objektif
-    st.markdown('<div class="traffic-section-header">3. Konsep Matematis: Pareto Front vs Best Weighted Solution</div>', unsafe_allow_html=True)
-    col_c1, col_c2 = st.columns(2)
-
-    with col_c1:
-        card_pareto = textwrap.dedent("""
-            <div class="traffic-card" style="border-left: 4px solid #0F9D91;">
-                <div style="font-weight: 600; color: #0F9D91; font-size: 0.95rem; margin-bottom: 6px;">💎 True Pareto Front (Tak Terdominasi)</div>
-                <div style="font-size: 0.85rem; color: #334155; line-height: 1.5;">
-                    Himpunan rencana sinyal di mana satu objektif (misal Delay) tidak dapat dikurangi lagi tanpa memperbesar nilai objektif lain (misal Queue Length).
-                    Himpunan ini bersifat <b>bebas bobot apriori</b> sehingga memberikan seluruh spektrum keputusan kepada rekayasawan lalu lintas.
-                </div>
-            </div>
-        """).strip()
-        st.markdown(card_pareto, unsafe_allow_html=True)
-    with col_c2:
-        card_weighted = textwrap.dedent("""
-            <div class="traffic-card" style="border-left: 4px solid #16A34A;">
-                <div style="font-weight: 600; color: #16A34A; font-size: 0.95rem; margin-bottom: 6px;">⭐ Best Candidate under Weighted Objective</div>
-                <div style="font-size: 0.85rem; color: #334155; line-height: 1.5;">
-                    Titik solusi kompromi tunggal yang dipilih berdasarkan preferensi bobot pengguna melalui normalisasi Min-Max dan fungsi objektif linier:
-                    <br><code>Score = w_delay · Delay_norm + w_queue · Queue_norm</code>.
-                </div>
-            </div>
-        """).strip()
-        st.markdown(card_weighted, unsafe_allow_html=True)
+    # 3. Penjelasan Konsep Multi-Objektif (collapsed agar halaman bersih)
+    with st.expander("📖 Penjelasan Konsep Pareto Front & Bobot Kompromi", expanded=False):
+        st.markdown(
+            "- **Pareto Front (Solusi Tak Terdominasi):** Himpunan rencana sinyal di mana Tundaan tidak dapat dikurangi lagi tanpa menambah Panjang Antrean. "
+            "Memberikan spektrum opsi lengkap tanpa harus menentukan bobot di awal.\n"
+            "- **Best Weighted Candidate:** Titik kompromi tunggal berdasarkan bobot pilihan pengguna dengan skor gabungan: "
+            "`Score = w_delay · Delay_norm + w_queue · Queue_norm`."
+        )

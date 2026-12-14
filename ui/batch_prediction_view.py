@@ -98,7 +98,7 @@ def render_batch_prediction_page():
         category="HASIL & PELAPORAN",
         menu_number=9,
         title="Prediksi Batch & Riwayat",
-        description="Analisis dataset pengguna terisolasi per sesi: otomatis membaca dataset dari Menu 2, mendukung Skenario A (Training & Evaluasi RF vs XGBoost), Skenario B (Dual Inference), dan Skenario C.",
+        description="Latih model Random Forest vs XGBoost atau jalankan prediksi massal dari dataset aktif sesi Anda.",
         badges=[
             ("Skenario A / B / C", BADGE_PRIMARY),
             ("Dual RF vs XGBoost", BADGE_NAVY),
@@ -116,31 +116,33 @@ def render_batch_prediction_page():
     if "batch_history" not in st.session_state:
         st.session_state["batch_history"] = []
 
-    # 1. Sumber Dataset: Otomatis pakai Workspace Sesi (Menu 2) atau Unggah / Pilih Contoh di sini
-    st.markdown(
-        '<div class="traffic-section-header">1. Dataset Aktif Sesi (Otomatis dari Menu 2) atau Unggah Baru</div>',
-        unsafe_allow_html=True,
-    )
-
     # Placeholder banner atas — diisi SETELAH uploader / tombol contoh memutakhirkan workspace
     workspace_banner_slot = st.empty()
 
-    uploaded_file = st.file_uploader(
-        f"Opsional — Unggah Berkas CSV / Excel Baru untuk Mengganti Dataset Aktif (Maks. {MAX_UPLOAD_SIZE_MB} MB):",
-        type=["csv", "xlsx", "xls"],
-        help="Jika Anda sudah mengunggah dataset di Menu 2, biarkan kosong. Mengunggah file baru di sini akan mengganti dataset aktif pada sesi Anda.",
-        key="menu9_file_uploader",
+    # Jika dataset dari Menu 2 sudah aktif, sembunyikan uploader ke expander agar tampilan tetap ringkas
+    has_active_ds = workspace.active_raw_df is not None and workspace.active_analysis is not None
+    upload_container = (
+        st.expander("📂 Ganti Dataset atau Pilih Contoh Bawaan", expanded=False)
+        if has_active_ds
+        else st.container()
     )
+    with upload_container:
+        uploaded_file = st.file_uploader(
+            f"Unggah Berkas CSV / Excel (Maks. {MAX_UPLOAD_SIZE_MB} MB):",
+            type=["csv", "xlsx", "xls"],
+            help="Jika Anda sudah mengunggah dataset di Menu 2, biarkan kosong. Mengunggah file baru di sini akan mengganti dataset aktif pada sesi Anda.",
+            key="menu9_file_uploader",
+        )
 
-    col_smp1, col_smp2, col_smp3 = st.columns([2, 2, 1])
-    with col_smp1:
-        use_sample_unlabeled = st.button("Contoh Tanpa Target: sample_intersection.csv", use_container_width=True)
-    with col_smp2:
-        use_sample_labeled = st.button("Contoh Berlabel: dummy_traffic.csv (1.500 Baris)", use_container_width=True)
-    with col_smp3:
-        if st.button("Reset Sesi", use_container_width=True, key="menu9_reset_session"):
-            reset_user_session_workspace()
-            st.rerun()
+        col_smp1, col_smp2, col_smp3 = st.columns([2, 2, 1])
+        with col_smp1:
+            use_sample_unlabeled = st.button("Contoh Tanpa Target (sample_intersection)", use_container_width=True)
+        with col_smp2:
+            use_sample_labeled = st.button("Contoh Berlabel (dummy_traffic)", use_container_width=True)
+        with col_smp3:
+            if st.button("Reset Sesi", use_container_width=True, key="menu9_reset_session"):
+                reset_user_session_workspace()
+                st.rerun()
 
     # Muat sumber baru hanya bila pengguna secara eksplisit mengunggah file di Menu 9 atau menekan tombol contoh
     if uploaded_file is not None:
@@ -241,11 +243,12 @@ def render_batch_prediction_page():
     input_source_name = workspace.active_dataset_name or "user_dataset.csv"
     analysis = workspace.active_analysis
 
-    # 2. Pratinjau & Klasifikasi Skenario A / B / C
-    st.markdown(
-        f"**Pratinjau Data Input (`{input_source_name}` • {analysis.row_count:,} Baris × {analysis.column_count} Kolom • Sesi `{workspace.session_id}`):**"
-    )
-    st.dataframe(df_input.head(10), use_container_width=True)
+    # 2. Pratinjau Data Input (collapsed agar langsung fokus ke aksi Training / Prediksi)
+    with st.expander(
+        f"👁️ Pratinjau Data Input (`{input_source_name}` • {analysis.row_count:,} Baris × {analysis.column_count} Kolom)",
+        expanded=False,
+    ):
+        st.dataframe(df_input.head(10), use_container_width=True)
 
     # SKENARIO C: Incompatible Schema -> Stop safely with full actionable guidance
     if analysis.scenario == "C_INCOMPATIBLE_SCHEMA":
@@ -610,10 +613,10 @@ def render_batch_prediction_page():
                 use_container_width=True,
             )
 
-    # 5. History Table (Isolated per User Session)
+    # 5. History Table (Isolated per User Session, collapsed agar bersih)
     if st.session_state["batch_history"] or workspace.history:
-        st.markdown('<div class="traffic-section-header">5. Riwayat Eksekusi Inferensi & Training (Sesi Aktif Terisolasi)</div>', unsafe_allow_html=True)
-        if workspace.history:
-            st.dataframe(pd.DataFrame(workspace.history), use_container_width=True, hide_index=True)
-        elif st.session_state["batch_history"]:
-            st.dataframe(pd.DataFrame(st.session_state["batch_history"]), use_container_width=True, hide_index=True)
+        with st.expander("🕒 Riwayat Eksekusi Sesi Ini", expanded=False):
+            if workspace.history:
+                st.dataframe(pd.DataFrame(workspace.history), use_container_width=True, hide_index=True)
+            elif st.session_state["batch_history"]:
+                st.dataframe(pd.DataFrame(st.session_state["batch_history"]), use_container_width=True, hide_index=True)

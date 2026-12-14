@@ -127,13 +127,9 @@ def apply_custom_css():
 
         /* Subtle single-line academic disclaimer strip */
         .traffic-disclaimer-strip {{
-            background: #F1F5F9;
-            border: 1px solid {COLOR_BORDER};
-            border-radius: 8px;
-            padding: 8px 14px;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: {COLOR_TEXT_SECONDARY};
-            margin-bottom: 16px;
+            margin: -4px 0 14px 2px;
             line-height: 1.45;
         }}
 
@@ -482,31 +478,16 @@ def render_page_header(
     description: str,
     badges: Optional[Any] = None,
 ):
-    """Render a calm, minimalist, and uncluttered page header."""
+    """Render an ultra-clean, calm, minimalist page header without badge clutter."""
     caller_info = f"Menu {menu_number} - {title}"
-    valid_badges = validate_badges(badges, caller_name=caller_info)
-
-    # Tampilkan maksimal 2 tag halus agar kepala halaman tetap tenang dan tidak ramai
-    badge_spans = []
-    for text, _, _ in valid_badges[:2]:
-        badge_spans.append(
-            f"<span style='background:#F1F5F9; color:#475569; font-size:0.72rem; "
-            f"font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid #E2E8F0;'>{text}</span>"
-        )
-    badges_html = "".join(badge_spans)
+    # Tetap validasi kontrak parameter badges demi konsistensi API & unit test
+    validate_badges(badges, caller_name=caller_info)
 
     header_html = (
         f'<div class="traffic-header-box">'
-        f'<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">'
-        f'<div>'
         f'<div class="traffic-breadcrumb">TRAFFIC ML STUDIO › {category.upper()}</div>'
         f'<h1 class="traffic-header-title">{menu_number}. {title}</h1>'
         f'<p class="traffic-header-desc">{description}</p>'
-        f'</div>'
-        f'<div style="display:flex; align-items:center; gap:6px; margin-top:4px;">'
-        f'{badges_html}'
-        f'</div>'
-        f'</div>'
         f'</div>'
     )
 

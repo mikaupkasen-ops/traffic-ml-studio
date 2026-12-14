@@ -64,8 +64,8 @@ def render_simulation_page():
     render_page_header(
         category="SIMULASI",
         menu_number=11,
-        title="Simulasi Lalu Lintas SUMO (Traffic Simulation)",
-        description="Mesin mikrosimulasi lalu lintas terintegrasi untuk visualisasi pergerakan kendaraan, evaluasi antrean fisik, dan validasi perbandingan sinyal.",
+        title="Simulasi Lalu Lintas",
+        description="Visualisasi pergerakan kendaraan, antrean simpang 4 pendekat, dan perbandingan skenario sinyal (3D & 2D).",
         badges=[
             ("Mikrosimulasi", BADGE_PRIMARY),
             ("Mesin SUMO", BADGE_INFO),
@@ -77,28 +77,18 @@ def render_simulation_page():
 
     sumo_status = get_sumo_status()
 
-    # 1. Environment Diagnostic Banner
+    # 1. Status Mesin Simulasi (ringkas 1 baris)
     if sumo_status["is_available"]:
-        st.success(
-            f"✅ **Mesin SUMO Terdeteksi**: `{sumo_status['sumo_version'] or 'Eclipse SUMO'}` "
-            f"berjalan melalui `{sumo_status['sumo_binary']}`.",
-            icon="🚦",
-        )
+        st.caption(f"🚦 Mesin aktif: Eclipse SUMO (`{sumo_status['sumo_version'] or 'SUMO'}`).")
     else:
-        st.markdown(
-            f"""
-            <div style="background:#F0F9FF; border:1px solid #BAE6FD; border-left:4px solid #0284C7; border-radius:8px; padding:12px 16px; margin-bottom:14px; font-size:0.85rem;">
-                <b style="color:#0369A1;">ℹ️ Status Mesin Simulasi:</b> Sistem saat ini menjalankan <b>Microscopic Kinematic Car-Following Engine</b> bawaan internal (Fisika Car-Following Kinematik & Pembentukan Antrean terverifikasi).
-                Binary native Eclipse SUMO tidak terdeteksi di lingkungan server ini; seluruh simulasi dan visualisasi 3D tetap berjalan penuh melalui mesin internal.
-            </div>
-            """,
-            unsafe_allow_html=True,
+        st.caption(
+            "ℹ️ Mesin aktif: Microscopic Kinematic Car-Following Engine bawaan (simulasi & visualisasi 3D berjalan penuh tanpa instalasi SUMO)."
         )
         with st.expander("🛠️ Panduan Pasang Eclipse SUMO (Opsional untuk Eksekusi Lokal)", expanded=False):
             st.markdown(SumoManager().get_installation_guide())
 
     # 2. Simulation Configuration Form
-    st.markdown('<div class="traffic-section-header">1. Parameter Skenario & Kendaraan</div>', unsafe_allow_html=True)
+    st.markdown('<div class="traffic-section-header">Pengaturan Simulasi</div>', unsafe_allow_html=True)
     col_c1, col_c2, col_c3 = st.columns(3)
 
     with col_c1:
@@ -184,7 +174,7 @@ def render_simulation_page():
         summary = sim_result["summary"]
         metadata = sim_result["metadata"]
 
-        st.markdown('<div class="traffic-section-header">2. Visualisasi Interaktif Simpang & Kendaraan Bergerak</div>', unsafe_allow_html=True)
+        st.markdown('<div class="traffic-section-header">Visualisasi Simpang</div>', unsafe_allow_html=True)
 
         # Timeline Slider to scrub through frames
         max_frame = len(frames) - 1
@@ -246,7 +236,7 @@ def render_simulation_page():
             render_signal_light_badge("Barat (Westbound)", tl_state["westbound"])
 
         # 5. KPI Performance Cards
-        st.markdown('<div class="traffic-section-header">3. Metrik Kinerja Hasil Simulasi</div>', unsafe_allow_html=True)
+        st.markdown('<div class="traffic-section-header">Ringkasan Kinerja Simulasi</div>', unsafe_allow_html=True)
         col_k1, col_k2, col_k3, col_k4 = st.columns(4)
         with col_k1:
             render_kpi_card(
@@ -281,13 +271,11 @@ def render_simulation_page():
                 border_accent=COLOR_NAVY,
             )
 
-        # Approach Breakdown Table
-        st.markdown('<div class="traffic-section-header">4. Rincian Kinerja per Pendekat Simpang</div>', unsafe_allow_html=True)
-        st.dataframe(summary["approach_summary_df"], use_container_width=True, hide_index=True)
+        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
         # 6. Comparison Section (if run in comparison mode)
         if comp_result is not None:
-            st.markdown('<div class="traffic-section-header">5. Evaluasi Komparasi: Baseline vs Optimized (Permintaan Identik)</div>', unsafe_allow_html=True)
+            st.markdown('<div class="traffic-section-header">Perbandingan Baseline vs Optimized</div>', unsafe_allow_html=True)
             comp_data = comp_result["comparison"]
             st.dataframe(comp_data["comparison_df"], use_container_width=True, hide_index=True)
 
@@ -313,17 +301,18 @@ def render_simulation_page():
                     border_accent=CHART_COLORS["xgb"],
                 )
 
-        # 7. Export Simulation Data
-        st.markdown('<div class="traffic-section-header">6. Ekspor Data Simulasi</div>', unsafe_allow_html=True)
-        csv_buffer = io.StringIO()
-        summary["approach_summary_df"].to_csv(csv_buffer, index=False)
-        st.download_button(
-            label="📥 Unduh Rincian Kinerja Simulasi (.CSV)",
-            data=csv_buffer.getvalue(),
-            file_name=f"sim_metrics_{metadata['run_id']}.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
+        # Approach Breakdown Table & Export (collapsed agar bersih)
+        with st.expander("📋 Rincian Kinerja per Pendekat & Unduh CSV", expanded=False):
+            st.dataframe(summary["approach_summary_df"], use_container_width=True, hide_index=True)
+            csv_buffer = io.StringIO()
+            summary["approach_summary_df"].to_csv(csv_buffer, index=False)
+            st.download_button(
+                label="📥 Unduh Rincian Kinerja Simulasi (.CSV)",
+                data=csv_buffer.getvalue(),
+                file_name=f"sim_metrics_{metadata['run_id']}.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
 
     else:
         st.info("Tekan tombol **'🚀 Mulai Simulasi Lalu Lintas'** untuk menjalankan mikrosimulasi pergerakan kendaraan dan antrean simpang.")

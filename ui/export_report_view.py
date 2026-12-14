@@ -214,7 +214,7 @@ def _render_user_session_export_tab():
             key="menu10_dl_quarantined_csv",
         )
 
-    with st.expander("👁️ Pratinjau Laporan Ringkasan Sesi Pengguna (Markdown)", expanded=True):
+    with st.expander("👁️ Pratinjau Laporan Ringkasan Sesi (Markdown)", expanded=False):
         st.markdown(md_report)
 
 
@@ -223,8 +223,8 @@ def render_export_report_page():
     render_page_header(
         category="HASIL & PELAPORAN",
         menu_number=10,
-        title="Laporan Ekspor & Artefak",
-        description="Pusat pengunduhan hasil sesi pengguna (Markdown, Excel XLSX, CSV) serta dokumen laporan formal dan artefak penelitian sintetis bawaan.",
+        title="Laporan Ekspor",
+        description="Unduh hasil analisis sesi Anda (Excel, CSV, Markdown) atau arsip laporan bawaan.",
         badges=[
             ("Ekspor Sesi Pengguna", BADGE_PRIMARY),
             ("Excel & Markdown", BADGE_INFO),
@@ -285,7 +285,7 @@ def render_export_report_page():
                 use_container_width=True,
             )
 
-            with st.expander("👁️ Pratinjau Isi Dokumen Laporan", expanded=True):
+            with st.expander("👁️ Pratinjau Isi Dokumen Laporan", expanded=False):
                 st.markdown(report_content)
         else:
             st.warning(f"Berkas laporan `{report_rel_path}` belum ditemukan.")
@@ -350,7 +350,7 @@ def render_export_report_page():
                     <li><b>Stempel Waktu Akses:</b> <code>{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</code></li>
                     <li><b>Status Validasi Software:</b> <span class="traffic-badge badge-active">{VERIFIED_TEST_COUNT} / {VERIFIED_TEST_COUNT} Automated Tests Passed</span></li>
                     <li><b>Arsitektur Multiuser:</b> Isolasi sesi in-memory per pengguna (<code>UserSessionWorkspace</code> lintas Menu 2 → 9 → 5 → 10)</li>
-                    <li><b>Protokol Sinyal Fisik:</b> Konservasi waktu siklus mutlak \\( \\sum g_i + L = C \\) & batasan operasional hijau</li>
+                    <li><b>Protokol Sinyal Fisik:</b> Konservasi waktu siklus mutlak (Σ gᵢ + L = C) & batasan operasional hijau</li>
                     <li><b>Status Validasi Lapangan:</b> <span class="traffic-badge badge-warning">Simulasi & Estimasi Model ML (Belum divalidasi empiris di Kota Kupang)</span></li>
                 </ul>
             </div>

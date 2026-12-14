@@ -433,8 +433,8 @@ def _render_overview_all_trees_tab(
                 except Exception as err:
                     st.warning(f"Gagal merender {algo_lbl} ({tgt}): {err}")
 
-    st.markdown("---")
-    st.markdown("#### 🧭 Distribusi Fitur Akar (Root Split) Lintas Seluruh Pohon")
+    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    st.markdown("#### 🧭 Distribusi Fitur Akar (Root Split) Lintas Semua Pohon")
     st.caption(
         "Grafik berikut menghitung fitur mana yang paling sering dipilih sebagai percabangan teratas (Root Node) "
         "di seluruh pohon Random Forest & XGBoost pada dataset aktif."
@@ -484,8 +484,8 @@ def render_decision_tree_page():
     render_page_header(
         category="INTERPRETABILITAS MODEL",
         menu_number=12,
-        title="Diagram Pohon Keputusan (Decision Tree Visualizer)",
-        description="Visualisasi lengkap diagram pohon keputusan Random Forest & XGBoost (Delay & Queue Length) yang otomatis berubah menyesuaikan berkas dataset yang Anda unggah.",
+        title="Diagram Pohon Keputusan",
+        description="Visualisasi diagram pohon keputusan Random Forest & XGBoost beserta penjelasan yang otomatis berubah mengikuti data unggahan Anda.",
         badges=[
             ("Dinamis per Upload", BADGE_PRIMARY),
             ("RF & XGBoost Trees", BADGE_NAVY),
@@ -501,11 +501,6 @@ def render_decision_tree_page():
     workspace = get_user_session_workspace()
 
     # 1. Sumber Data & Unggah Berkas Langsung (Sinkron dengan Menu 2, 5, 9, 10)
-    st.markdown(
-        '<div class="traffic-section-header">1. Dataset Sumber Pohon Keputusan (Unggah Baru atau Pakai Sesi Aktif)</div>',
-        unsafe_allow_html=True,
-    )
-
     banner_slot = st.empty()
 
     col_up1, col_up2 = st.columns([4, 1])
@@ -746,10 +741,7 @@ def render_decision_tree_page():
     tree_fp = compute_tree_structure_fingerprint(models_map, feature_names)
     targets_present = sorted({tgt for _, tgt in models_map.keys()})
 
-    st.markdown(
-        '<div class="traffic-section-header">2. Identitas Dataset & Sidik Jari Struktur Pohon Keputusan</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
     col_k1, col_k2, col_k3, col_k4 = st.columns(4)
     with col_k1:
         render_kpi_card(
@@ -784,13 +776,7 @@ def render_decision_tree_page():
             border_accent=COLOR_SUCCESS,
         )
 
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-
-    # 3. Tab Lengkap Seluruh Diagram Pohon Keputusan
-    st.markdown(
-        '<div class="traffic-section-header">3. Eksplorasi Semua Diagram Pohon Keputusan (Random Forest & XGBoost)</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
     ordered_pairs = [
         p for p in [

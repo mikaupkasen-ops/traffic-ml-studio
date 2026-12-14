@@ -103,9 +103,8 @@ def compute_model_residuals(
 
 def _render_synthetic_evaluation_tab():
     """Render built-in synthetic model evaluation strictly from official research artifacts."""
-    st.info(
-        "🔬 **Sumber Evaluasi: Model Bawaan Sintetis (`dataset/dummy_traffic.csv`)** — "
-        "300 sampel uji independen (split 80:20) dan 5-Fold Cross Validation (1.200 sampel latih). "
+    st.caption(
+        "Sumber evaluasi: Model bawaan sintetis (`dataset/dummy_traffic.csv` • 300 sampel uji independen & 5-Fold CV). "
         "Terpisah sepenuhnya dari hasil evaluasi dataset pengguna."
     )
 
@@ -114,29 +113,24 @@ def _render_synthetic_evaluation_tab():
     df_predictions = load_artifact_df("results/predictions/test_set_predictions.csv")
 
     # 1. Tabel Metrik Evaluasi Test Set
-    st.markdown("### 📋 1. Metrik Akurasi pada Test Set Sintetis (300 Sampel Independen)")
-    st.caption("Sumber artefak: `results/metrics/test_metrics.csv`")
-
+    st.markdown("#### Metrik Akurasi Test Set Sintetis (300 Sampel)")
     if df_test_metrics is not None:
         st.dataframe(df_test_metrics, use_container_width=True, hide_index=True)
     else:
         st.warning("Artefak `results/metrics/test_metrics.csv` tidak ditemukan.")
 
-    # 2. Tabel 5-Fold Cross Validation
-    st.markdown("### 🔄 2. Stabilitas Model pada 5-Fold Cross Validation (1.200 Sampel Data Latih Sintetis)")
-    st.caption("Sumber artefak: `results/metrics/cv_metrics.csv`")
+    # 2. Tabel 5-Fold Cross Validation (collapsed untuk menjaga tampilan tetap ringkas)
+    with st.expander("🔄 Lihat Stabilitas 5-Fold Cross Validation (1.200 Sampel Latih)", expanded=False):
+        if df_cv_metrics is not None:
+            st.dataframe(df_cv_metrics, use_container_width=True, hide_index=True)
+        else:
+            st.warning("Artefak `results/metrics/cv_metrics.csv` tidak ditemukan.")
 
-    if df_cv_metrics is not None:
-        st.dataframe(df_cv_metrics, use_container_width=True, hide_index=True)
-    else:
-        st.warning("Artefak `results/metrics/cv_metrics.csv` tidak ditemukan.")
-
-    st.markdown("---")
+    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Target Selector for Interactive Visualizations
-    st.markdown("### 🎯 3. Visualisasi Evaluasi Model Bawaan Interaktif")
     selected_target = st.radio(
-        "Pilih Target untuk Dianalisis Secara Grafis:",
+        "Pilih Target untuk Visualisasi Evaluasi:",
         ["Traffic Delay (detik/smp)", "Queue Length (meter)"],
         horizontal=True,
         key="eval_synth_target_radio",
@@ -263,20 +257,14 @@ def _render_synthetic_evaluation_tab():
             st.warning(f"Gagal merender scatter plot evaluasi: {chart_err}")
 
     with tab_residual:
-        st.markdown(f"#### Analisis Galat Residual: {target_name}")
-        st.caption("Penyelarasan standar statistik regresi: **Residual = Aktual − Prediksi** ($e_i = y_i - \\hat{y}_i$).")
+        st.caption("Standar regresi: **Residual = Aktual − Prediksi** (e = y − ŷ).")
 
-        st.markdown(
-            f"""
-            <div style="background-color: #FFFFFF; border: 1px solid {COLOR_BORDER}; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 0.85rem; color: #334155; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-                <b style="color:{COLOR_NAVY};">Kaidah Standar Interpretasi Residual (e = y − ŷ):</b><br>
-                - <b>Residual Positif (e > 0)</b>: Nilai aktual lebih tinggi daripada prediksi (<i>Model Underestimation</i>).<br>
-                - <b>Residual Negatif (e < 0)</b>: Nilai aktual lebih rendah daripada prediksi (<i>Model Overestimation</i>).<br>
-                - <b>Residual Nol (e = 0)</b>: Estimasi model tepat sempurna dengan nilai aktual lapangan (<i>Perfect Prediction</i>).
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        with st.expander("📖 Kaidah Interpretasi Residual", expanded=False):
+            st.markdown(
+                "- **Residual Positif (e > 0):** Nilai aktual lebih tinggi dari prediksi (*underestimation*).\n"
+                "- **Residual Negatif (e < 0):** Nilai aktual lebih rendah dari prediksi (*overestimation*).\n"
+                "- **Residual Nol (e = 0):** Prediksi tepat sama dengan nilai aktual."
+            )
 
         fig_res = px.scatter(
             df_res_plot,
@@ -521,8 +509,8 @@ def render_model_evaluation_page():
     render_page_header(
         category="PREDIKSI & EVALUASI",
         menu_number=5,
-        title="Evaluasi Model (Model Evaluation & Metrics)",
-        description="Analisis metrik evaluasi secara terpisah antara Model Bawaan Sintetis (300 sampel uji & 5-Fold CV) dan Model Terlatih Dataset Pengguna pada sesi aktif.",
+        title="Evaluasi Model",
+        description="Perbandingan metrik akurasi Model Bawaan Sintetis dan Model Dataset Pengguna secara terpisah.",
         badges=[
             ("Sintetis vs Pengguna Terpisah", BADGE_NAVY),
             ("5-Fold CV", BADGE_INFO),

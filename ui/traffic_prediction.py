@@ -31,13 +31,12 @@ def get_prediction_engine() -> TrafficPredictionEngine:
 def render_traffic_prediction_page():
     """Render the full interactive single-intersection prediction page."""
     render_page_header(
-        category="PREDIKSI & EVALUASI",
+        category="PREDIKSI",
         menu_number=3,
-        title="Prediksi Lalu Lintas (Traffic Prediction)",
-        description="Simulasi inferensi komputasi untuk estimasi Traffic Delay dan Queue Length berbasis parameter operasional, geometrik dan alokasi sinyal.",
+        title="Prediksi Lalu Lintas",
+        description="Hitung perkiraan tundaan (Delay) dan panjang antrean (Queue Length) untuk satu kondisi simpang secara cepat.",
         badges=[
             ("Inferensi Tunggal", BADGE_PRIMARY),
-            ("Konservasi Siklus", BADGE_SUCCESS),
             ("Multi-Target", BADGE_INFO),
         ],
     )
@@ -46,22 +45,19 @@ def render_traffic_prediction_page():
 
     engine = get_prediction_engine()
 
-    # 1. Pilihan Model dan Varian
-    st.markdown("### ⚙️ 1. Pemilihan Algoritma Model")
-    col_alg, col_var = st.columns(2)
-
-    with col_alg:
-        model_choice = st.selectbox(
-            "Algoritma Model Evaluator:",
-            ["Random Forest Regressor", "XGBoost Regressor"],
-            help="Pilih algoritma pemodelan yang akan mengeksekusi inferensi.",
-        )
-    with col_var:
-        variant_choice = st.selectbox(
-            "Varian Model:",
-            ["Baseline Model", "Optimized (Tuned) Model"],
-            help="Baseline: model default hasil pelatihan awal. Optimized: model hasil penyetelan hiperparameter v1.4.0.",
-        )
+    # Pilihan Model (ringkas dalam 1 baris tanpa sekat berat)
+    with st.expander("⚙️ Pilihan Model (Default: Random Forest Baseline)", expanded=False):
+        col_alg, col_var = st.columns(2)
+        with col_alg:
+            model_choice = st.selectbox(
+                "Algoritma Model:",
+                ["Random Forest Regressor", "XGBoost Regressor"],
+            )
+        with col_var:
+            variant_choice = st.selectbox(
+                "Varian Model:",
+                ["Baseline Model", "Optimized (Tuned) Model"],
+            )
 
     # Map model key for PredictionEngine
     is_tuned = "Optimized" in variant_choice
@@ -70,11 +66,8 @@ def render_traffic_prediction_page():
     else:
         model_key = "xgboost_optimized" if is_tuned else "xgboost"
 
-    st.markdown("---")
-
-    # 2. Form Input 8 Variabel Fisik
-    st.markdown("### 🎛️ 2. Parameter Operasional dan Geometrik Simpang (8 Variabel)")
-    st.caption("Rentang input didesain mengikuti domain pelatihan fisik proyek. Anda dapat mengetikkan nilai angka langsung atau menggeser slider.")
+    # Form Input 8 Variabel Fisik
+    st.markdown('<div class="traffic-section-header">Parameter Simpang</div>', unsafe_allow_html=True)
 
     # Preset selector for fast demonstration
     preset = st.radio(
@@ -188,10 +181,9 @@ def render_traffic_prediction_page():
     # Derived Degree of Saturation
     ds_calc = round(volume / capacity, 3) if capacity > 0 else 0.0
 
-    st.markdown("---")
+    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
     # 3. Status Domain & Peringatan Fisik
-    st.markdown("### ⚠️ 3. Status Derajat Kejenuhan (DS) & Domain Data Latih")
     col_ds1, col_ds2 = st.columns([1, 2])
 
     with col_ds1:
@@ -213,11 +205,9 @@ def render_traffic_prediction_page():
                 icon="🚨",
             )
 
-    st.markdown("---")
+    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # 4. Eksekusi Prediksi
-    st.markdown("### 🚀 4. Eksekusi Prediksi Kinerja Simpang")
-
     sample_dict = {
         "Traffic_Volume": float(volume),
         "Capacity": float(capacity),

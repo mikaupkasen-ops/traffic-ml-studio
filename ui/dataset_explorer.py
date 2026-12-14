@@ -49,38 +49,24 @@ def _format_scenario_badge(scenario: str) -> str:
 def render_dataset_explorer_page():
     """Render Dataset Explorer, Interactive Column Mapping, Cleaning Preview, and Session Workspace Binding."""
     render_page_header(
-        category="DASHBOARD",
+        category="DATA",
         menu_number=2,
-        title="Penjelajah Kumpulan Data (Dataset Explorer)",
-        description="Unggah dataset sekali di sini untuk inspeksi kualitas, pemetaan kolom manual, audit pembersihan, dan pemakaian langsung lintas Menu 9, Menu 5, serta Menu 10.",
+        title="Unggah & Cek Data",
+        description="Unggah berkas Excel atau CSV sekali di sini untuk memeriksa kualitas data, memetakan kolom bila diperlukan, dan langsung memakainya di menu lain.",
         badges=[
             ("8 Fitur Fisik", BADGE_NAVY),
-            ("Pemetaan Manual", BADGE_PRIMARY),
             ("Workspace Sesi", BADGE_INFO),
-            ("Audit Kualitas", BADGE_SLATE),
         ],
     )
 
     workspace = get_user_session_workspace()
     pipeline = UserDatasetPipeline(pretrained_engine=get_shared_prediction_engine())
 
-    callout_html = textwrap.dedent("""
-        <div class="traffic-callout-info">
-            <b>Alur Unggah Satu Kali (Single-Upload Cross-Menu) & Isolasi Sesi:</b>
-            Dataset yang Anda unggah dan petakan di Menu 2 disimpan secara aman hanya di memori sesi browser Anda
-            (<code>UserSessionWorkspace</code>). Data mentah tetap utuh, model bawaan server tidak pernah ditimpa,
-            dan dataset yang sama langsung tersedia di <b>Menu 9 (Prediksi Batch)</b>, <b>Menu 5 (Evaluasi Model)</b>,
-            serta <b>Menu 10 (Laporan Ekspor)</b> tanpa perlu mengunggah ulang.
-        </div>
-    """).strip()
-    st.markdown(callout_html, unsafe_allow_html=True)
-
     # Placeholder banner di bagian atas — diisi SETELAH Section 1 memuat unggahan baru
-    # agar nama dataset aktif selalu akurat pada render pass yang sama.
     workspace_banner_slot = st.empty()
 
     # 1. Pilihan Sumber Data
-    st.markdown("### 📂 1. Pilih atau Unggah Sumber Data")
+    st.markdown('<div class="traffic-section-header">1. Pilih atau Unggah Dataset</div>', unsafe_allow_html=True)
     has_external_workspace = (
         workspace.active_raw_df is not None
         and "eksternal" in str(workspace.active_source_label).lower()
@@ -244,7 +230,6 @@ def render_dataset_explorer_page():
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
     # 2. Ringkasan Dimensi & Sumber Data via KPI Cards
-    st.markdown("### 📊 2. Ringkasan Dimensi & Profil Kualitas (Data Mentah Utuh)")
     col_kpi1, col_kpi2, col_kpi3, col_kpi4 = st.columns(4)
 
     with col_kpi1:
@@ -283,105 +268,7 @@ def render_dataset_explorer_page():
             border_accent=COLOR_TEAL,
         )
 
-    st.markdown("---")
-
-    # 3. Pratinjau Data Mentah
-    st.markdown("### 👁️ 3. Pratinjau Tabel Data Mentah (Raw Data Preview)")
-    max_preview = min(100, len(df_current))
-    if max_preview > 5:
-        num_rows_display = st.slider(
-            "Jumlah Baris Ditampilkan:",
-            min_value=5,
-            max_value=max_preview,
-            value=min(10, max_preview),
-            step=5,
-        )
-    else:
-        num_rows_display = len(df_current)
-    st.dataframe(df_current.head(num_rows_display), use_container_width=True)
-
-    st.markdown("---")
-
-    # 4. Profil Integritas & Nilai Hilang
-    st.markdown("### 🩺 4. Profil Kualitas & Integritas Data")
-    tab_missing, tab_stats = st.tabs(["A. Missing Values & Tipe Data", "B. Statistik Deskriptif"])
-
-    with tab_missing:
-        missing_counts = df_current.isna().sum()
-        missing_pct = (missing_counts / len(df_current)) * 100
-        dtypes = df_current.dtypes
-
-        df_quality = pd.DataFrame({
-            "Kolom": df_current.columns,
-            "Tipe Data": [str(t) for t in dtypes],
-            "Jumlah Missing (NaN)": missing_counts.values,
-            "Persentase Missing (%)": [round(p, 2) for p in missing_pct.values],
-            "Jumlah Unik": [df_current[c].nunique() for c in df_current.columns],
-        })
-        st.dataframe(df_quality, use_container_width=True, hide_index=True)
-
-        dup_rows = int(df_current.duplicated().sum())
-        if dup_rows > 0:
-            st.warning(f"Terdeteksi **{dup_rows} baris duplikat** di dalam dataset mentah.")
-        else:
-            st.success("Tidak terdeteksi baris duplikat (Data unik 100%).")
-
-    with tab_stats:
-        numeric_df = df_current.select_dtypes(include=["number"])
-        if not numeric_df.empty:
-            st.dataframe(
-                numeric_df.describe().T[["mean", "std", "min", "25%", "50%", "75%", "max"]],
-                use_container_width=True,
-            )
-        else:
-            st.info("Tidak ditemukan kolom bertipe numerik untuk statistik deskriptif.")
-
-    st.markdown("---")
-
-    # 5. Visualisasi Distribusi Fitur Interaktif
-    st.markdown("### 📈 5. Sebaran Distribusi Fitur (Visualisasi Interaktif Plotly)")
-    numeric_cols = list(df_current.select_dtypes(include=["number"]).columns)
-
-    if numeric_cols:
-        col_sel_feat, col_bins = st.columns([2, 1])
-        with col_sel_feat:
-            selected_feature = st.selectbox("Pilih Fitur Numerik untuk Dianalisis:", numeric_cols)
-        with col_bins:
-            num_bins = st.slider("Jumlah Bins Histogram:", min_value=10, max_value=60, value=25, step=5)
-
-        fig_dist = px.histogram(
-            df_current,
-            x=selected_feature,
-            marginal="box",
-            nbins=num_bins,
-            color_discrete_sequence=[COLOR_BLUE_PRIMARY],
-            opacity=0.85,
-        )
-        fig_dist = apply_plotly_theme(
-            fig_dist,
-            title=f"Distribusi Fitur: {selected_feature} ({dataset_name})",
-            xaxis_title=selected_feature,
-            yaxis_title="Frekuensi",
-            height=380,
-            show_legend=False,
-        )
-        fig_dist.update_layout(bargap=0.04)
-
-        try:
-            st.plotly_chart(fig_dist, use_container_width=True, key=f"dataset_dist_chart_{selected_feature}")
-        except Exception as chart_err:
-            st.warning(f"Gagal merender grafik distribusi: {chart_err}")
-    else:
-        st.info("Tidak ada fitur numerik yang dapat divisualisasikan.")
-
-    st.markdown("---")
-
-    # 6. Audit Kompatibilitas Skema & Pemetaan Kolom Manual Interaktif
-    st.markdown("### 🧩 6. Pemetaan Kolom & Konfirmasi Ambiguitas Skema")
-    st.markdown(
-        "Sistem membutuhkan hingga **8 fitur input fisik** dan opsional **2 target prediksi** (`Delay`, `Queue_Length`). "
-        "Anda dapat meninjau hasil deteksi otomatis dan melakukan **pemetaan kolom manual** jika nama kolom berbeda atau terdeteksi ambigu."
-    )
+    st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
     active_manual_map: Dict[str, str] = (
         dict(workspace.manual_mapping)
@@ -396,7 +283,7 @@ def render_dataset_explorer_page():
     compat_report = analysis.compatibility_report
     mapping_dict = analysis.mapping
 
-    # Status Skenario A / B / C
+    # Status Skenario A / B / C ringkas di atas tab
     if analysis.scenario == "A_TRAINING_AND_EVALUATION":
         st.success(
             f"✅ **{_format_scenario_badge(analysis.scenario)}** — "
@@ -411,223 +298,314 @@ def render_dataset_explorer_page():
     else:
         st.error(
             f"❌ **{_format_scenario_badge(analysis.scenario)}** — "
-            "Lengkapi pemetaan kolom di bawah ini atau perbaiki kolom yang hilang sebelum menjalankan Menu 9."
+            "Lengkapi pemetaan kolom pada tab **Pemetaan & Pembersihan** sebelum menjalankan Menu 9."
         )
 
-    # Peringatan Eksplisit Bila Ada Kolom Ambigu (Tidak Auto-Map Diam-Diam)
-    if analysis.ambiguous_columns:
-        ambig_desc = "; ".join(
-            f"**`{std_k}`** ← kandidat `{cands}`" for std_k, cands in analysis.ambiguous_columns.items()
-        )
-        st.warning(
-            f"⚠️ **Kolom Ambigu Terdeteksi:** {ambig_desc}. "
-            "Demi integritas data, sistem **tidak memilih kolom ambigu secara diam-diam**. "
-            "Silakan pilih kolom yang benar pada formulir pemetaan manual di bawah lalu klik **Terapkan Pemetaan**."
-        )
+    tab_preview, tab_mapping, tab_dist = st.tabs([
+        "📋 Pratinjau & Kualitas",
+        "🧩 Pemetaan & Pembersihan",
+        "📈 Distribusi Fitur",
+    ])
 
-    col_map1, col_map2 = st.columns(2)
-    with col_map1:
-        st.markdown("**Status Fitur Input (Standar 8 Fitur Fisik):**")
-        st.markdown(
-            f"- ✅ **Terpetakan ({len(analysis.available_features)}/8)**: "
-            f"`{', '.join(analysis.available_features) if analysis.available_features else 'Tidak ada'}`"
-        )
-        if analysis.missing_features:
-            st.markdown(
-                f"- ❌ **Belum Terpetakan ({len(analysis.missing_features)})**: "
-                f"`{', '.join(analysis.missing_features)}`"
+    # TAB 1: Pratinjau Data Mentah & Profil Kualitas
+    with tab_preview:
+        max_preview = min(100, len(df_current))
+        if max_preview > 5:
+            num_rows_display = st.slider(
+                "Jumlah Baris Ditampilkan:",
+                min_value=5,
+                max_value=max_preview,
+                value=min(10, max_preview),
+                step=5,
             )
+        else:
+            num_rows_display = len(df_current)
+        st.dataframe(df_current.head(num_rows_display), use_container_width=True)
 
-    with col_map2:
-        st.markdown("**Status Target Prediksi (Opsional 2 Target):**")
-        st.markdown(
-            f"- ✅ **Terpetakan ({len(analysis.available_targets)}/2)**: "
-            f"`{', '.join(analysis.available_targets) if analysis.available_targets else 'Tidak ada (Mode Inferensi)'}`"
-        )
-        if analysis.missing_targets:
-            st.markdown(
-                f"- ℹ️ **Tidak Tersedia ({len(analysis.missing_targets)})**: "
-                f"`{', '.join(analysis.missing_targets)}`"
-            )
+        dup_rows = int(df_current.duplicated().sum())
+        if dup_rows > 0:
+            st.warning(f"Terdeteksi **{dup_rows} baris duplikat** di dalam dataset mentah.")
+        else:
+            st.caption("✅ Tidak terdeteksi baris duplikat (Data unik 100%).")
 
-    if analysis.fix_recommendations:
-        with st.expander("🛠️ Rekomendasi Perbaikan Skema", expanded=(analysis.scenario == "C_INCOMPATIBLE_SCHEMA")):
-            for rec in analysis.fix_recommendations:
-                st.markdown(f"- {rec}")
+        with st.expander("🩺 Detail Tipe Data & Missing Values", expanded=False):
+            missing_counts = df_current.isna().sum()
+            missing_pct = (missing_counts / len(df_current)) * 100
+            dtypes = df_current.dtypes
 
-    # Formulir Pemetaan Kolom Manual (Menyimpan langsung ke UserSessionWorkspace)
-    raw_columns = list(df_current.columns)
-    dropdown_options = [UNMAPPED_OPTION] + raw_columns
-    with st.expander(
-        "🔧 Pemetaan Kolom Manual & Konfirmasi Ambiguitas (Sinkron ke Workspace Sesi)",
-        expanded=bool(analysis.ambiguous_columns or analysis.scenario == "C_INCOMPATIBLE_SCHEMA"),
-    ):
-        st.caption(
-            "Pilih kolom dari berkas Anda untuk setiap variabel standar sistem. "
-            "Kolom yang tidak dipilih akan tetap disimpan di data mentah atau dipisahkan sebagai metadata non-prediktor."
-        )
-        proposed_mapping: Dict[str, str] = {}
-
-        st.markdown("**Variabel Fitur Input (8 Fitur):**")
-        f_col1, f_col2 = st.columns(2)
-        for idx, std_feat in enumerate(STANDARD_FEATURE_COLUMNS):
-            current_val = active_manual_map.get(std_feat) or mapping_dict.get(std_feat)
-            default_idx = dropdown_options.index(current_val) if current_val in dropdown_options else 0
-            ambig_hint = (
-                f" ⚠️ (Ambigu: {', '.join(analysis.ambiguous_columns[std_feat])})"
-                if std_feat in analysis.ambiguous_columns
-                else ""
-            )
-            target_col = f_col1 if idx % 2 == 0 else f_col2
-            with target_col:
-                chosen = st.selectbox(
-                    f"`{std_feat}`{ambig_hint}",
-                    options=dropdown_options,
-                    index=default_idx,
-                    key=f"map_feat_{dataset_name}_{std_feat}",
-                )
-                if chosen != UNMAPPED_OPTION:
-                    proposed_mapping[std_feat] = chosen
-
-        st.markdown("**Variabel Target Aktual (Opsional untuk Skenario A):**")
-        t_col1, t_col2 = st.columns(2)
-        for idx, std_tgt in enumerate(STANDARD_TARGET_COLUMNS):
-            current_val = active_manual_map.get(std_tgt) or mapping_dict.get(std_tgt)
-            default_idx = dropdown_options.index(current_val) if current_val in dropdown_options else 0
-            ambig_hint = (
-                f" ⚠️ (Ambigu: {', '.join(analysis.ambiguous_columns[std_tgt])})"
-                if std_tgt in analysis.ambiguous_columns
-                else ""
-            )
-            target_col = t_col1 if idx == 0 else t_col2
-            with target_col:
-                chosen = st.selectbox(
-                    f"`{std_tgt}`{ambig_hint}",
-                    options=dropdown_options,
-                    index=default_idx,
-                    key=f"map_tgt_{dataset_name}_{std_tgt}",
-                )
-                if chosen != UNMAPPED_OPTION:
-                    proposed_mapping[std_tgt] = chosen
-
-        # Deteksi pemetaan ganda ke kolom mentah yang sama
-        used_raws: List[str] = list(proposed_mapping.values())
-        duplicate_raws = sorted({r for r in used_raws if used_raws.count(r) > 1})
-        if duplicate_raws:
-            st.error(
-                f"Kolom mentah `{', '.join(duplicate_raws)}` dipilih lebih dari satu kali. "
-                "Setiap variabel standar harus menunjuk ke kolom sumber yang unik."
-            )
-
-        col_btn_apply, col_btn_clear_map = st.columns([3, 1])
-        with col_btn_apply:
-            apply_clicked = st.button(
-                "✅ Terapkan Pemetaan & Simpan ke Workspace Sesi",
-                type="primary",
-                disabled=bool(duplicate_raws),
-                use_container_width=True,
-                key="menu2_apply_mapping_btn",
-            )
-        with col_btn_clear_map:
-            clear_map_clicked = st.button(
-                "Reset Pemetaan",
-                use_container_width=True,
-                key="menu2_clear_mapping_btn",
-            )
-
-        if apply_clicked and not duplicate_raws:
-            pipeline.load_into_workspace(
-                workspace,
-                df_current,
-                dataset_name=dataset_name,
-                manual_mapping=proposed_mapping,
-                source_label=data_source_label,
-            )
-            st.success(
-                f"Pemetaan kolom disimpan ke Workspace Sesi (`{workspace.session_id}`). "
-                "Dataset terpetakan langsung siap digunakan di Menu 9, Menu 5, dan Menu 10."
-            )
-            st.rerun()
-
-        if clear_map_clicked:
-            pipeline.load_into_workspace(
-                workspace,
-                df_current,
-                dataset_name=dataset_name,
-                manual_mapping={},
-                source_label=data_source_label,
-            )
-            st.rerun()
-
-    # Ringkasan Pemetaan Aktif
-    with st.expander("🔍 Lihat Rincian Pemetaan Kolom Sumber ke Standar"):
-        mapping_table = []
-        for std_col in STANDARD_FEATURE_COLUMNS + STANDARD_TARGET_COLUMNS:
-            raw_col = mapping_dict.get(std_col)
-            if std_col in analysis.ambiguous_columns:
-                status_text = "⚠️ Ambigu (Perlu Konfirmasi)"
-            elif raw_col:
-                status_text = "✅ Cocok"
-            else:
-                status_text = "❌ Belum Terpetakan"
-            mapping_table.append({
-                "Nama Standar Sistem": std_col,
-                "Peran": "Target" if std_col in STANDARD_TARGET_COLUMNS else "Fitur Input",
-                "Kolom Terdeteksi / Dipetakan": raw_col if raw_col else "(Belum Terpetakan)",
-                "Status": status_text,
+            df_quality = pd.DataFrame({
+                "Kolom": df_current.columns,
+                "Tipe Data": [str(t) for t in dtypes],
+                "Jumlah Missing (NaN)": missing_counts.values,
+                "Persentase Missing (%)": [round(p, 2) for p in missing_pct.values],
+                "Jumlah Unik": [df_current[c].nunique() for c in df_current.columns],
             })
-        st.dataframe(pd.DataFrame(mapping_table), use_container_width=True, hide_index=True)
+            st.dataframe(df_quality, use_container_width=True, hide_index=True)
 
-    st.markdown("---")
+        with st.expander("📊 Statistik Deskriptif Kolom Numerik", expanded=False):
+            numeric_df = df_current.select_dtypes(include=["number"])
+            if not numeric_df.empty:
+                st.dataframe(
+                    numeric_df.describe().T[["mean", "std", "min", "25%", "50%", "75%", "max"]],
+                    use_container_width=True,
+                )
+            else:
+                st.info("Tidak ditemukan kolom bertipe numerik untuk statistik deskriptif.")
 
-    # 7. Pratinjau Laporan Pembersihan Dataset (Transparan & Non-Destruktif)
-    st.markdown("### 🧹 7. Ringkasan Pembersihan Dataset (Cleaning Preview Report)")
-    clean_preview = workspace.cleaning_preview_report if is_workspace_synced else None
-    if clean_preview is not None:
-        col_c1, col_c2, col_c3, col_c4 = st.columns(4)
-        with col_c1:
-            render_kpi_card(
-                label="Baris Awal",
-                value=f"{clean_preview.initial_rows:,}",
-                unit="baris",
-                caption=f"Duplikat: {clean_preview.duplicate_rows_removed}",
-                border_accent=COLOR_NAVY,
-            )
-        with col_c2:
-            render_kpi_card(
-                label="Baris Valid Akhir",
-                value=f"{clean_preview.final_rows:,}",
-                unit="baris",
-                caption=f"Dibuang missing: {clean_preview.rows_dropped_missing}",
-                border_accent=COLOR_SUCCESS,
-            )
-        with col_c3:
-            render_kpi_card(
-                label="Karantina Anomali",
-                value=f"{clean_preview.invalid_rows_quarantined}",
-                unit="baris",
-                caption=f"Sel dinormalisasi: {clean_preview.coerced_numeric_cells}",
-                border_accent=COLOR_BLUE_PRIMARY,
-            )
-        with col_c4:
-            render_kpi_card(
-                label="Metadata Dipisahkan",
-                value=f"{len(clean_preview.metadata_columns_excluded)}",
-                unit="kolom",
-                caption="Tidak masuk fitur X",
-                border_accent=COLOR_TEAL,
-            )
-
-        if clean_preview.metadata_columns_excluded:
-            st.caption(
-                f"Kolom non-prediktor/metadata yang dipisahkan secara otomatis dari matriks fitur: "
-                f"`{', '.join(clean_preview.metadata_columns_excluded)}`"
-            )
-        if clean_preview.warnings:
-            for warn_msg in clean_preview.warnings:
-                st.warning(warn_msg)
-    else:
-        st.info(
-            "Klik **Gunakan Dataset Ini sebagai Dataset Aktif Workspace Sesi** di atas untuk membuat laporan pembersihan "
-            "dan menghubungkannya ke Menu 9, Menu 5, serta Menu 10."
+    # TAB 2: Pemetaan Kolom Manual & Laporan Pembersihan
+    with tab_mapping:
+        st.caption(
+            "Sistem membutuhkan hingga **8 fitur input fisik** dan opsional **2 target prediksi** (`Delay`, `Queue_Length`). "
+            "Tinjau hasil deteksi otomatis atau lakukan pemetaan kolom manual bila nama kolom berbeda."
         )
+
+        # Peringatan Eksplisit Bila Ada Kolom Ambigu (Tidak Auto-Map Diam-Diam)
+        if analysis.ambiguous_columns:
+            ambig_desc = "; ".join(
+                f"**`{std_k}`** ← kandidat `{cands}`" for std_k, cands in analysis.ambiguous_columns.items()
+            )
+            st.warning(
+                f"⚠️ **Kolom Ambigu Terdeteksi:** {ambig_desc}. "
+                "Sistem tidak memilih kolom ambigu secara diam-diam. "
+                "Silakan pilih kolom yang benar pada formulir di bawah lalu klik **Terapkan Pemetaan**."
+            )
+
+        col_map1, col_map2 = st.columns(2)
+        with col_map1:
+            st.markdown("**Fitur Input (8 Fitur Fisik):**")
+            st.markdown(
+                f"- ✅ **Terpetakan ({len(analysis.available_features)}/8)**: "
+                f"`{', '.join(analysis.available_features) if analysis.available_features else 'Tidak ada'}`"
+            )
+            if analysis.missing_features:
+                st.markdown(
+                    f"- ❌ **Belum Terpetakan ({len(analysis.missing_features)})**: "
+                    f"`{', '.join(analysis.missing_features)}`"
+                )
+
+        with col_map2:
+            st.markdown("**Target Prediksi (Opsional 2 Target):**")
+            st.markdown(
+                f"- ✅ **Terpetakan ({len(analysis.available_targets)}/2)**: "
+                f"`{', '.join(analysis.available_targets) if analysis.available_targets else 'Tidak ada (Mode Inferensi)'}`"
+            )
+            if analysis.missing_targets:
+                st.markdown(
+                    f"- ℹ️ **Tidak Tersedia ({len(analysis.missing_targets)})**: "
+                    f"`{', '.join(analysis.missing_targets)}`"
+                )
+
+        if analysis.fix_recommendations:
+            with st.expander("🛠️ Rekomendasi Perbaikan Skema", expanded=(analysis.scenario == "C_INCOMPATIBLE_SCHEMA")):
+                for rec in analysis.fix_recommendations:
+                    st.markdown(f"- {rec}")
+
+        # Formulir Pemetaan Kolom Manual (Menyimpan langsung ke UserSessionWorkspace)
+        raw_columns = list(df_current.columns)
+        dropdown_options = [UNMAPPED_OPTION] + raw_columns
+        with st.expander(
+            "🔧 Pemetaan Kolom Manual & Konfirmasi Ambiguitas",
+            expanded=bool(analysis.ambiguous_columns or analysis.scenario == "C_INCOMPATIBLE_SCHEMA"),
+        ):
+            st.caption(
+                "Pilih kolom dari berkas Anda untuk setiap variabel standar sistem. "
+                "Kolom lain tetap disimpan di data mentah atau dipisahkan sebagai metadata."
+            )
+            proposed_mapping: Dict[str, str] = {}
+
+            st.markdown("**Variabel Fitur Input (8 Fitur):**")
+            f_col1, f_col2 = st.columns(2)
+            for idx, std_feat in enumerate(STANDARD_FEATURE_COLUMNS):
+                current_val = active_manual_map.get(std_feat) or mapping_dict.get(std_feat)
+                default_idx = dropdown_options.index(current_val) if current_val in dropdown_options else 0
+                ambig_hint = (
+                    f" ⚠️ (Ambigu: {', '.join(analysis.ambiguous_columns[std_feat])})"
+                    if std_feat in analysis.ambiguous_columns
+                    else ""
+                )
+                target_col = f_col1 if idx % 2 == 0 else f_col2
+                with target_col:
+                    chosen = st.selectbox(
+                        f"`{std_feat}`{ambig_hint}",
+                        options=dropdown_options,
+                        index=default_idx,
+                        key=f"map_feat_{dataset_name}_{std_feat}",
+                    )
+                    if chosen != UNMAPPED_OPTION:
+                        proposed_mapping[std_feat] = chosen
+
+            st.markdown("**Variabel Target Aktual (Opsional untuk Skenario A):**")
+            t_col1, t_col2 = st.columns(2)
+            for idx, std_tgt in enumerate(STANDARD_TARGET_COLUMNS):
+                current_val = active_manual_map.get(std_tgt) or mapping_dict.get(std_tgt)
+                default_idx = dropdown_options.index(current_val) if current_val in dropdown_options else 0
+                ambig_hint = (
+                    f" ⚠️ (Ambigu: {', '.join(analysis.ambiguous_columns[std_tgt])})"
+                    if std_tgt in analysis.ambiguous_columns
+                    else ""
+                )
+                target_col = t_col1 if idx == 0 else t_col2
+                with target_col:
+                    chosen = st.selectbox(
+                        f"`{std_tgt}`{ambig_hint}",
+                        options=dropdown_options,
+                        index=default_idx,
+                        key=f"map_tgt_{dataset_name}_{std_tgt}",
+                    )
+                    if chosen != UNMAPPED_OPTION:
+                        proposed_mapping[std_tgt] = chosen
+
+            # Deteksi pemetaan ganda ke kolom mentah yang sama
+            used_raws: List[str] = list(proposed_mapping.values())
+            duplicate_raws = sorted({r for r in used_raws if used_raws.count(r) > 1})
+            if duplicate_raws:
+                st.error(
+                    f"Kolom mentah `{', '.join(duplicate_raws)}` dipilih lebih dari satu kali. "
+                    "Setiap variabel standar harus menunjuk ke kolom sumber yang unik."
+                )
+
+            col_btn_apply, col_btn_clear_map = st.columns([3, 1])
+            with col_btn_apply:
+                apply_clicked = st.button(
+                    "✅ Terapkan Pemetaan & Simpan ke Workspace Sesi",
+                    type="primary",
+                    disabled=bool(duplicate_raws),
+                    use_container_width=True,
+                    key="menu2_apply_mapping_btn",
+                )
+            with col_btn_clear_map:
+                clear_map_clicked = st.button(
+                    "Reset Pemetaan",
+                    use_container_width=True,
+                    key="menu2_clear_mapping_btn",
+                )
+
+            if apply_clicked and not duplicate_raws:
+                pipeline.load_into_workspace(
+                    workspace,
+                    df_current,
+                    dataset_name=dataset_name,
+                    manual_mapping=proposed_mapping,
+                    source_label=data_source_label,
+                )
+                st.success(
+                    f"Pemetaan kolom disimpan ke Workspace Sesi (`{workspace.session_id}`). "
+                    "Dataset terpetakan langsung siap digunakan di Menu 9, Menu 5, dan Menu 10."
+                )
+                st.rerun()
+
+            if clear_map_clicked:
+                pipeline.load_into_workspace(
+                    workspace,
+                    df_current,
+                    dataset_name=dataset_name,
+                    manual_mapping={},
+                    source_label=data_source_label,
+                )
+                st.rerun()
+
+        with st.expander("🔍 Lihat Tabel Rincian Pemetaan Kolom", expanded=False):
+            mapping_table = []
+            for std_col in STANDARD_FEATURE_COLUMNS + STANDARD_TARGET_COLUMNS:
+                raw_col = mapping_dict.get(std_col)
+                if std_col in analysis.ambiguous_columns:
+                    status_text = "⚠️ Ambigu (Perlu Konfirmasi)"
+                elif raw_col:
+                    status_text = "✅ Cocok"
+                else:
+                    status_text = "❌ Belum Terpetakan"
+                mapping_table.append({
+                    "Nama Standar Sistem": std_col,
+                    "Peran": "Target" if std_col in STANDARD_TARGET_COLUMNS else "Fitur Input",
+                    "Kolom Terdeteksi / Dipetakan": raw_col if raw_col else "(Belum Terpetakan)",
+                    "Status": status_text,
+                })
+            st.dataframe(pd.DataFrame(mapping_table), use_container_width=True, hide_index=True)
+
+        # Ringkasan Pembersihan Dataset
+        st.markdown("#### 🧹 Ringkasan Pembersihan Dataset")
+        clean_preview = workspace.cleaning_preview_report if is_workspace_synced else None
+        if clean_preview is not None:
+            col_c1, col_c2, col_c3, col_c4 = st.columns(4)
+            with col_c1:
+                render_kpi_card(
+                    label="Baris Awal",
+                    value=f"{clean_preview.initial_rows:,}",
+                    unit="baris",
+                    caption=f"Duplikat: {clean_preview.duplicate_rows_removed}",
+                    border_accent=COLOR_NAVY,
+                )
+            with col_c2:
+                render_kpi_card(
+                    label="Baris Valid Akhir",
+                    value=f"{clean_preview.final_rows:,}",
+                    unit="baris",
+                    caption=f"Dibuang missing: {clean_preview.rows_dropped_missing}",
+                    border_accent=COLOR_SUCCESS,
+                )
+            with col_c3:
+                render_kpi_card(
+                    label="Karantina Anomali",
+                    value=f"{clean_preview.invalid_rows_quarantined}",
+                    unit="baris",
+                    caption=f"Sel dinormalisasi: {clean_preview.coerced_numeric_cells}",
+                    border_accent=COLOR_BLUE_PRIMARY,
+                )
+            with col_c4:
+                render_kpi_card(
+                    label="Metadata Dipisahkan",
+                    value=f"{len(clean_preview.metadata_columns_excluded)}",
+                    unit="kolom",
+                    caption="Tidak masuk fitur X",
+                    border_accent=COLOR_TEAL,
+                )
+
+            if clean_preview.metadata_columns_excluded:
+                st.caption(
+                    f"Kolom metadata yang dipisahkan otomatis dari matriks fitur: "
+                    f"`{', '.join(clean_preview.metadata_columns_excluded)}`"
+                )
+            if clean_preview.warnings:
+                for warn_msg in clean_preview.warnings:
+                    st.warning(warn_msg)
+        else:
+            st.info(
+                "Klik **Gunakan Dataset Ini sebagai Dataset Aktif Workspace Sesi** di atas untuk membuat laporan pembersihan "
+                "dan menghubungkannya ke Menu 9, Menu 5, serta Menu 10."
+            )
+
+    # TAB 3: Visualisasi Distribusi Fitur
+    with tab_dist:
+        numeric_cols = list(df_current.select_dtypes(include=["number"]).columns)
+
+        if numeric_cols:
+            col_sel_feat, col_bins = st.columns([2, 1])
+            with col_sel_feat:
+                selected_feature = st.selectbox("Pilih Fitur Numerik untuk Dianalisis:", numeric_cols)
+            with col_bins:
+                num_bins = st.slider("Jumlah Bins Histogram:", min_value=10, max_value=60, value=25, step=5)
+
+            fig_dist = px.histogram(
+                df_current,
+                x=selected_feature,
+                marginal="box",
+                nbins=num_bins,
+                color_discrete_sequence=[COLOR_BLUE_PRIMARY],
+                opacity=0.85,
+            )
+            fig_dist = apply_plotly_theme(
+                fig_dist,
+                title=f"Distribusi Fitur: {selected_feature} ({dataset_name})",
+                xaxis_title=selected_feature,
+                yaxis_title="Frekuensi",
+                height=380,
+                show_legend=False,
+            )
+            fig_dist.update_layout(bargap=0.04)
+
+            try:
+                st.plotly_chart(fig_dist, use_container_width=True, key=f"dataset_dist_chart_{selected_feature}")
+            except Exception as chart_err:
+                st.warning(f"Gagal merender grafik distribusi: {chart_err}")
+        else:
+            st.info("Tidak ada fitur numerik yang dapat divisualisasikan.")

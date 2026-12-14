@@ -1,6 +1,6 @@
-"""Entry Point for Traffic ML Studio (v1.6.4).
+"""Entry Point for Traffic ML Studio (v1.6.5).
 
-Modern Traffic Analytics Dashboard:
+Clean & User-Friendly Traffic Analytics Dashboard (12 Interactive Menus):
 Run with:
     streamlit run app.py
 """
@@ -24,12 +24,12 @@ from ui.decision_tree_view import render_decision_tree_page
 
 # Page configuration
 st.set_page_config(
-    page_title=f"Traffic ML Studio {APP_VERSION} • Modern Traffic Analytics",
+    page_title=f"Traffic ML Studio {APP_VERSION}",
     page_icon="🚦",
     layout="wide",
     initial_sidebar_state="expanded",
     menu_items={
-        "About": f"Traffic ML Studio {APP_VERSION} — {VERIFIED_TEST_COUNT} automated tests passing."
+        "About": f"Traffic ML Studio {APP_VERSION} — 12 Menu Interaktif • {VERIFIED_TEST_COUNT} automated tests passing."
     },
 )
 
@@ -42,7 +42,7 @@ def main():
     # Render sidebar and get user's selected menu
     selected_page = render_sidebar()
 
-    # Robust routing across all 11 interactive menus (v1.6.4)
+    # Robust routing across all 12 interactive menus (v1.6.5)
     if selected_page.startswith("1.") or "Gambaran Umum" in selected_page or "Overview" in selected_page:
         render_overview_page()
 

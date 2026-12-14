@@ -41,8 +41,8 @@ def render_signal_optimization_page():
     render_page_header(
         category="OPTIMASI",
         menu_number=7,
-        title="Optimasi Waktu Sinyal",
-        description="Pencarian alokasi waktu hijau (g_i) optimal multi-pendekat berbasis Machine Learning yang mematuhi hukum konservasi siklus: Σ g_i + L_tot = C.",
+        title="Optimasi Sinyal",
+        description="Pencarian alokasi waktu hijau optimal berbasis Machine Learning dengan konservasi siklus (Σ gᵢ + L = C).",
         badges=[
             ("Konservasi Siklus", BADGE_SUCCESS),
             ("Multi-Fase", BADGE_INFO),
@@ -54,13 +54,11 @@ def render_signal_optimization_page():
 
     optimizer = get_signal_optimizer()
 
-    # 1. Pilihan Mode Sumber Konfigurasi
-    st.markdown('<div class="traffic-section-header">1. Sumber Konfigurasi Simpang</div>', unsafe_allow_html=True)
     preset_choice = st.radio(
-        "Pilih Sumber Konfigurasi Simpang:",
+        "Mode Optimasi:",
         [
             "Gunakan Hasil Optimasi Tersimpan di Disk (Arsip Resmi)",
-            "Simulasi Interaktif (dataset/sample_intersection.csv • 4 Pendekat 2 Fase)",
+            "Simulasi Interaktif (4 Pendekat, 2 Fase)",
         ],
         index=0,
         horizontal=True,
@@ -166,12 +164,11 @@ def render_signal_optimization_page():
                 except Exception as chart_err:
                     st.warning(f"Gagal merender grafik perbandingan sinyal: {chart_err}")
 
-            # Candidate results preview
+            # Candidate results preview (collapsed agar fokus ke KPI & grafik)
             df_cand_saved = load_artifact_df("results/optimization/traffic_signal/candidate_results.csv")
             if df_cand_saved is not None and not df_cand_saved.empty:
-                st.markdown('<div class="traffic-section-header">Sampel Kandidat Waktu Hijau Teruji</div>', unsafe_allow_html=True)
-                st.caption(f"Total kandidat teruji: **{len(df_cand_saved)} rencana sinyal**. Menampilkan 10 kandidat teratas:")
-                st.dataframe(df_cand_saved.head(10), use_container_width=True, hide_index=True)
+                with st.expander(f"📋 Lihat Sampel Kandidat Waktu Hijau Teruji ({len(df_cand_saved)} rencana)", expanded=False):
+                    st.dataframe(df_cand_saved.head(10), use_container_width=True, hide_index=True)
 
         else:
             st.warning("Artefak hasil optimasi tersimpan belum ditemukan di `results/optimization/traffic_signal/`.")
@@ -337,33 +334,30 @@ def render_signal_optimization_page():
             except Exception as chart_err:
                 st.warning(f"Gagal merender grafik simulasi: {chart_err}")
 
-            # Per-Approach Detail Table
-            st.markdown('<div class="traffic-section-header">5. Rincian Kinerja per Pendekat pada Solusi Optimal</div>', unsafe_allow_html=True)
-            breakdown = opt_cand.get("approach_breakdown") or opt_cand.get("approach_results", [])
-            approach_rows = []
-            for app_res in breakdown:
-                approach_rows.append({
-                    "Pendekat": app_res["approach_id"],
-                    "Fase": f"Fase {app_res['phase_id']}",
-                    "Waktu Hijau": f"{app_res['Green_Time']:.1f} s",
-                    "Kapasitas Baru": f"{app_res['Capacity']:.1f} smp/jam",
-                    "DS Baru": f"{app_res['Degree_of_Saturation']:.3f}",
-                    "Tundaan": f"{app_res['Predicted_Delay']:.2f} s",
-                    "Panjang Antrean": f"{app_res['Predicted_Queue']:.2f} m",
-                    "Status Kejenuhan": "Lewat Jenuh (DS > 1.0)" if app_res["Is_Oversaturated"] else "Stabil (DS <= 1.0)",
-                })
-            st.dataframe(pd.DataFrame(approach_rows), use_container_width=True, hide_index=True)
+            # Per-Approach Detail Table (collapsed untuk tampilan ringkas)
+            with st.expander("📋 Lihat Rincian Kinerja per Pendekat (Solusi Optimal)", expanded=False):
+                breakdown = opt_cand.get("approach_breakdown") or opt_cand.get("approach_results", [])
+                approach_rows = []
+                for app_res in breakdown:
+                    approach_rows.append({
+                        "Pendekat": app_res["approach_id"],
+                        "Fase": f"Fase {app_res['phase_id']}",
+                        "Waktu Hijau": f"{app_res['Green_Time']:.1f} s",
+                        "Kapasitas Baru": f"{app_res['Capacity']:.1f} smp/jam",
+                        "DS Baru": f"{app_res['Degree_of_Saturation']:.3f}",
+                        "Tundaan": f"{app_res['Predicted_Delay']:.2f} s",
+                        "Panjang Antrean": f"{app_res['Predicted_Queue']:.2f} m",
+                        "Status Kejenuhan": "Lewat Jenuh (DS > 1.0)" if app_res["Is_Oversaturated"] else "Stabil (DS <= 1.0)",
+                    })
+                st.dataframe(pd.DataFrame(approach_rows), use_container_width=True, hide_index=True)
 
         else:
             st.info("Tekan tombol **'Jalankan Simulasi Optimasi Waktu Sinyal'** untuk mengeksekusi optimasi.")
 
-    note_html = textwrap.dedent(r"""
-        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 18px; margin-top: 24px; font-size: 0.82rem; color: #64748B;">
-            <b style="color: #1E293B;">Catatan Rekayasa Lalu Lintas & Batasan Model:</b><br>
-            • Kapasitas dan derajat kejenuhan dihitung dinamis dengan formula penyesuaian hijau: 
-              \(c_{\text{new}} = c_{\text{base}} \times (g_{\text{new}} / g_{\text{base}})\).<br>
-            • Hasil optimasi ini merupakan estimasi analitis berbasis model Machine Learning dan simulasi matematis konservasi siklus, 
-              bukan jaminan empiris tanpa kalibrasi mikrosimulasi atau pengujian langsung di persimpangan Kota Kupang.
-        </div>
-    """).strip()
-    st.markdown(note_html, unsafe_allow_html=True)
+    with st.expander("ℹ️ Catatan Rekayasa & Batasan Model", expanded=False):
+        st.markdown(
+            "- Kapasitas dan derajat kejenuhan dihitung dinamis dengan penyesuaian hijau: "
+            "`c_baru = c_dasar × (g_baru / g_dasar)`.\n"
+            "- Hasil optimasi merupakan estimasi analitis berbasis model Machine Learning dan konservasi siklus, "
+            "bukan jaminan empiris tanpa kalibrasi mikrosimulasi atau pengujian langsung di lapangan."
+        )
